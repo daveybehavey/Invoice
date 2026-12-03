@@ -748,11 +748,12 @@ export function CreatePage() {
   return (
     <AppShell mode="workspace">
       {/* Mobile segmented switcher */}
-      <div className="no-print mb-4 grid grid-cols-2 gap-1 rounded-xl border border-[#E2E7E3] bg-white p-1 lg:hidden">
+      <div className="no-print mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-[#E2E7E3] bg-white p-1.5 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileTab("notes")}
-          className={`rounded-lg py-2 text-xs font-bold transition ${
+          data-testid="mobile-tab-notes"
+          className={`min-h-[44px] rounded-lg px-2 py-2 text-xs font-bold transition ${
             mobileTab === "notes" ? "bg-[#101915] text-white" : "text-[#47554E]"
           }`}
         >
@@ -761,7 +762,8 @@ export function CreatePage() {
         <button
           type="button"
           onClick={() => setMobileTab("preview")}
-          className={`rounded-lg py-2 font-mono text-xs font-bold transition ${
+          data-testid="mobile-tab-preview"
+          className={`min-h-[44px] rounded-lg px-2 py-2 font-mono text-xs font-bold transition ${
             mobileTab === "preview" ? "bg-[#0F5132] text-white" : "text-[#47554E]"
           }`}
         >
@@ -775,14 +777,14 @@ export function CreatePage() {
         {/* LEFT DOCK */}
         <div className={`no-print space-y-4 lg:col-span-5 ${mobileTab === "preview" ? "hidden lg:block" : ""}`}>
           {/* Mode Bar: Invoice vs Quote/Estimate */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E2E7E3] bg-white px-4 py-2.5 shadow-card">
-            <div className="inline-flex rounded-xl bg-[#F5F6F2] p-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E2E7E3] bg-white px-3.5 py-2.5 shadow-card sm:px-4">
+            <div className="inline-flex w-full rounded-xl bg-[#F5F6F2] p-1 sm:w-auto">
               {(["invoice", "estimate"] as const).map((docType) => (
                 <button
                   key={docType}
                   type="button"
                   onClick={() => setInvoice({ ...draft.invoice, documentType: docType })}
-                  className={`rounded-lg px-3 py-1 text-xs font-bold transition ${
+                  className={`min-h-[44px] flex-1 rounded-lg px-3 py-1.5 text-xs font-bold transition sm:min-h-[36px] sm:flex-none sm:py-1 ${
                     draft.invoice.documentType === docType
                       ? "bg-[#101915] text-white"
                       : "text-[#47554E] hover:text-[#101915]"
@@ -794,18 +796,18 @@ export function CreatePage() {
             </div>
 
             {draft.invoice.documentType === "estimate" && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex w-full items-center gap-1.5 sm:w-auto">
                 <button
                   type="button"
                   onClick={() => handleConvertQuoteToInvoice("deposit")}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#0F5132]/30 bg-[#E8F5EE] px-2.5 py-1 text-[11px] font-bold text-[#0F5132] hover:bg-[#0F5132] hover:text-white"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg border border-[#0F5132]/30 bg-[#E8F5EE] px-2.5 py-1.5 text-[11px] font-bold text-[#0F5132] hover:bg-[#0F5132] hover:text-white sm:min-h-[36px] sm:flex-none"
                 >
                   <ArrowRightLeft className="h-3 w-3" /> Deposit Inv
                 </button>
                 <button
                   type="button"
                   onClick={() => handleConvertQuoteToInvoice("final")}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F5132] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#146C43]"
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg bg-[#0F5132] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#146C43] sm:min-h-[36px] sm:flex-none"
                 >
                   <Check className="h-3 w-3" /> Final Inv
                 </button>
@@ -814,7 +816,7 @@ export function CreatePage() {
           </div>
 
           {/* 1. Magic Capture Card */}
-          <div className="rounded-2xl border border-[#E2E7E3] bg-white p-5 shadow-card">
+          <div className="rounded-2xl border border-[#E2E7E3] bg-white p-4 shadow-card sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[#0F5132]" />
@@ -825,7 +827,7 @@ export function CreatePage() {
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
                   title="Upload receipt or handwritten note photo"
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#D9E0DC] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101915] hover:bg-[#F5F6F2]"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#D9E0DC] bg-white px-3 py-1.5 text-xs font-semibold text-[#101915] hover:bg-[#F5F6F2] sm:min-h-[36px] sm:px-2.5"
                 >
                   <Camera className="h-3.5 w-3.5 text-[#0F5132]" />
                   <span>Receipt</span>
@@ -834,7 +836,7 @@ export function CreatePage() {
                   type="button"
                   onClick={() => docInputRef.current?.click()}
                   title="Import PDF, TXT, or CSV invoice"
-                  className="inline-flex items-center gap-1 rounded-xl border border-[#D9E0DC] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101915] hover:bg-[#F5F6F2]"
+                  className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#D9E0DC] bg-white px-3 py-1.5 text-xs font-semibold text-[#101915] hover:bg-[#F5F6F2] sm:min-h-[36px] sm:px-2.5"
                 >
                   <Upload className="h-3.5 w-3.5 text-[#0F5132]" />
                   <span>File</span>
@@ -880,14 +882,14 @@ export function CreatePage() {
               className="mt-3 w-full resize-y rounded-xl border border-[#D9E0DC] bg-[#F5F6F2]/60 p-3.5 text-sm leading-relaxed text-[#101915] outline-none transition focus:border-[#0F5132] focus:bg-white focus:ring-2 focus:ring-[#0F5132]/15"
             />
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {TRADE_PRESETS.slice(0, 4).map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => runInstantBuild(p.notes)}
-                    className="rounded-lg bg-[#F5F6F2] px-2 py-1 text-[11px] font-semibold text-[#47554E] hover:bg-[#E8F5EE] hover:text-[#0F5132]"
+                    className="min-h-[44px] rounded-lg bg-[#F5F6F2] px-3 py-1.5 text-xs font-semibold text-[#47554E] hover:bg-[#E8F5EE] hover:text-[#0F5132] sm:min-h-[32px] sm:px-2 sm:py-1 sm:text-[11px]"
                   >
                     {p.label}
                   </button>
@@ -895,7 +897,7 @@ export function CreatePage() {
                 <button
                   type="button"
                   onClick={() => runInstantBuild(TRADE_PRESETS[4].notes)}
-                  className="rounded-lg bg-[#E8F5EE] px-2 py-1 text-[11px] font-semibold text-[#0F5132] hover:bg-[#0F5132] hover:text-white"
+                  className="min-h-[44px] rounded-lg bg-[#E8F5EE] px-3 py-1.5 text-xs font-semibold text-[#0F5132] hover:bg-[#0F5132] hover:text-white sm:min-h-[32px] sm:px-2 sm:py-1 sm:text-[11px]"
                 >
                   SMS Paste
                 </button>
@@ -905,7 +907,7 @@ export function CreatePage() {
                 type="button"
                 disabled={busyAction === "billie_parse" || busyAction === "upload"}
                 onClick={() => void handleBuildInvoice()}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#0F5132] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#146C43] disabled:opacity-60"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#0F5132] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#146C43] disabled:opacity-60 sm:w-auto sm:py-2"
               >
                 {busyAction === "billie_parse" || busyAction === "upload" ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -946,7 +948,7 @@ export function CreatePage() {
               <button
                 type="button"
                 onClick={() => togglePowerDrawer("timer")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
                   activePowerDrawer === "timer"
                     ? "bg-[#101915] text-white"
                     : "bg-[#F5F6F2] text-[#101915] hover:bg-[#E8F5EE]"
@@ -958,7 +960,7 @@ export function CreatePage() {
               <button
                 type="button"
                 onClick={() => togglePowerDrawer("bundles")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
                   activePowerDrawer === "bundles"
                     ? "bg-[#101915] text-white"
                     : "bg-[#F5F6F2] text-[#101915] hover:bg-[#E8F5EE]"
@@ -970,7 +972,7 @@ export function CreatePage() {
               <button
                 type="button"
                 onClick={() => togglePowerDrawer("photos")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
                   activePowerDrawer === "photos"
                     ? "bg-[#101915] text-white"
                     : "bg-[#F5F6F2] text-[#101915] hover:bg-[#E8F5EE]"
@@ -982,7 +984,7 @@ export function CreatePage() {
               <button
                 type="button"
                 onClick={() => togglePowerDrawer("markup")}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition ${
                   activePowerDrawer === "markup"
                     ? "bg-[#101915] text-white"
                     : "bg-[#F5F6F2] text-[#101915] hover:bg-[#E8F5EE]"
@@ -1492,7 +1494,7 @@ export function CreatePage() {
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
               <button
                 type="button"
                 onClick={() => {
@@ -1506,7 +1508,7 @@ export function CreatePage() {
                     poweredByVisible
                   });
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D9E0DC] bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#101915] hover:bg-[#F5F6F2]"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D9E0DC] bg-white px-3.5 py-2 text-xs font-semibold text-[#101915] hover:bg-[#F5F6F2] sm:flex-none sm:text-sm"
               >
                 <Download className="h-4 w-4 text-[#0F5132]" />
                 <span>Download PDF</span>
@@ -1516,7 +1518,7 @@ export function CreatePage() {
                 type="button"
                 disabled={busyAction === "save"}
                 onClick={() => void handleSaveCloud()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D9E0DC] bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#101915] hover:bg-[#F5F6F2] disabled:opacity-60"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#D9E0DC] bg-white px-3.5 py-2 text-xs font-semibold text-[#101915] hover:bg-[#F5F6F2] disabled:opacity-60 sm:flex-none sm:text-sm"
               >
                 {busyAction === "save" ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -1529,7 +1531,7 @@ export function CreatePage() {
               <button
                 type="button"
                 onClick={() => void handleOpenSendModal()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F5132] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-[#146C43]"
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F5132] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#146C43] sm:w-auto sm:text-sm"
               >
                 <Send className="h-4 w-4" />
                 <span>Send & Get Paid</span>
@@ -1539,23 +1541,70 @@ export function CreatePage() {
         </div>
       </div>
 
+      {/* Mobile Sticky Truck Action Bar (pinned above mobile bottom nav for 1-thumb finish & send) */}
+      <div
+        data-testid="mobile-sticky-action-bar"
+        className="no-print fixed bottom-[58px] left-0 right-0 z-30 border-t border-[#E2E7E3] bg-white/95 px-3 py-2 shadow-[0_-4px_12px_rgba(16,25,21,0.06)] backdrop-blur-md md:hidden"
+      >
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="truncate font-mono text-sm font-bold text-[#101915]">
+              {formatMoney(totals.total, draft.invoice.currency)}
+            </div>
+            <div className="truncate text-[11px] font-semibold text-[#47554E]">
+              {isReadyToSend
+                ? "Ready to send"
+                : unpricedLines.length > 0
+                  ? `${unpricedLines.length} price check(s)`
+                  : "Draft in progress"}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              disabled={busyAction === "save"}
+              onClick={() => void handleSaveCloud()}
+              data-testid="mobile-sticky-save"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#D9E0DC] bg-white px-3 py-2 text-xs font-semibold text-[#101915] active:bg-[#F5F6F2] disabled:opacity-60"
+            >
+              {busyAction === "save" ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4 text-[#0F5132]" />
+              )}
+              <span>{draft.invoiceId ? "Update" : "Save"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleOpenSendModal()}
+              data-testid="mobile-sticky-send"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#0F5132] px-3.5 py-2 text-xs font-bold text-white shadow-sm active:bg-[#146C43]"
+            >
+              <Send className="h-4 w-4" />
+              <span>Send</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       {/* Send & Get Paid Modal */}
       {sendModalOpen && (
         <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#101915]/55 p-4 backdrop-blur-sm"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#101915]/55 p-3 backdrop-blur-sm sm:p-4"
           role="dialog"
           aria-modal="true"
         >
-          <div className="relative w-full max-w-lg rounded-2xl border border-[#E2E7E3] bg-white p-6 shadow-2xl">
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E2E7E3] bg-white p-4 shadow-2xl sm:p-6">
             <button
               type="button"
+              aria-label="Close send dialog"
               onClick={() => setSendModalOpen(false)}
-              className="absolute right-4 top-4 rounded-lg p-1.5 text-[#6B7A72] hover:bg-[#F5F6F2]"
+              className="absolute right-3 top-3 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#6B7A72] hover:bg-[#F5F6F2]"
             >
               <X className="h-5 w-5" />
             </button>
 
-            <h2 className="font-serif text-2xl font-bold text-[#101915]">
+            <h2 className="pr-10 font-serif text-2xl font-bold text-[#101915]">
               {draft.invoice.documentType === "estimate" ? "Send Quote for Approval" : "Send & Get Paid"}
             </h2>
             <p className="mt-1 text-xs text-[#47554E]">
@@ -1581,7 +1630,7 @@ export function CreatePage() {
                         href={draft.invoice.paymentLinkUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#E8F5EE] px-2.5 py-1 text-xs font-bold text-[#0F5132]"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-[#E8F5EE] px-3 py-1.5 text-xs font-bold text-[#0F5132] sm:min-h-[36px]"
                       >
                         <Check className="h-3.5 w-3.5" /> Active <ExternalLink className="h-3 w-3" />
                       </a>
@@ -1590,7 +1639,7 @@ export function CreatePage() {
                         type="button"
                         disabled={busyAction === "paylink"}
                         onClick={() => void handleCreatePayLink()}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#101915] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0F5132]"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#101915] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0F5132] sm:min-h-[36px] sm:py-1.5"
                       >
                         <CreditCard className="h-3.5 w-3.5" />
                         <span>{busyAction === "paylink" ? "Creating..." : "Create Pay Link"}</span>
@@ -1616,7 +1665,7 @@ export function CreatePage() {
                     type="button"
                     disabled={busyAction === "portal"}
                     onClick={() => void handleCreatePortal()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9E0DC] bg-white px-3 py-1.5 text-xs font-semibold text-[#101915] hover:bg-[#F5F6F2]"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D9E0DC] bg-white px-3 py-2 text-xs font-semibold text-[#101915] hover:bg-[#F5F6F2] sm:min-h-[36px] sm:py-1.5"
                   >
                     <Copy className="h-3.5 w-3.5 text-[#0F5132]" />
                     <span>{portalUrl ? "Copy Portal Link" : "Generate & Copy"}</span>
@@ -1627,19 +1676,19 @@ export function CreatePage() {
               {/* Email Send */}
               <div>
                 <label className="block text-xs font-bold text-[#47554E]">Email directly to client</label>
-                <div className="mt-1.5 flex gap-2">
+                <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
                   <input
                     type="email"
                     value={draft.customerEmail}
                     onChange={(e) => updateDraft((prev) => ({ ...prev, customerEmail: e.target.value }))}
                     placeholder="client@email.com"
-                    className="flex-1 rounded-xl border border-[#D9E0DC] px-3 py-2 text-sm outline-none focus:border-[#0F5132]"
+                    className="min-h-[44px] flex-1 rounded-xl border border-[#D9E0DC] px-3 py-2 text-sm outline-none focus:border-[#0F5132]"
                   />
                   <button
                     type="button"
                     disabled={busyAction === "email"}
                     onClick={() => void handleSendEmail()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F5132] px-4 py-2 text-sm font-semibold text-white hover:bg-[#146C43] disabled:opacity-60"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#0F5132] px-4 py-2 text-sm font-semibold text-white hover:bg-[#146C43] disabled:opacity-60"
                   >
                     <Send className="h-4 w-4" />
                     <span>{busyAction === "email" ? "Sending..." : "Send Email"}</span>
@@ -1656,7 +1705,7 @@ export function CreatePage() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <a
                       href={`sms:?&body=${encodeURIComponent(smsShareText)}`}
-                      className="rounded-lg bg-[#101915] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#0F5132]"
+                      className="inline-flex min-h-[44px] items-center rounded-lg bg-[#101915] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0F5132] sm:min-h-[36px]"
                     >
                       Text SMS
                     </a>
@@ -1664,7 +1713,7 @@ export function CreatePage() {
                       href={`https://wa.me/?text=${encodeURIComponent(smsShareText)}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#0F5132] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#146C43]"
+                      className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-[#0F5132] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#146C43] sm:min-h-[36px]"
                     >
                       <MessageCircle className="h-3 w-3" /> WhatsApp
                     </a>
@@ -1676,7 +1725,7 @@ export function CreatePage() {
                             .share({ title: `Invoice ${draft.invoice.invoiceNumber}`, text: smsShareText })
                             .catch(() => undefined)
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#D9E0DC] bg-white px-2.5 py-1 text-xs font-semibold text-[#101915]"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#D9E0DC] bg-white px-3 py-1.5 text-xs font-semibold text-[#101915] sm:min-h-[36px]"
                       >
                         <Share2 className="h-3 w-3" /> Share
                       </button>
@@ -1687,7 +1736,7 @@ export function CreatePage() {
                         void navigator.clipboard?.writeText(smsShareText);
                         showToast("Message copied to clipboard!", "success");
                       }}
-                      className="text-xs font-semibold text-[#0F5132] hover:underline"
+                      className="inline-flex min-h-[44px] items-center px-2 text-xs font-semibold text-[#0F5132] hover:underline sm:min-h-[36px]"
                     >
                       Copy
                     </button>
