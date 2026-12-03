@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Calculator, CheckCircle2, Download, FileSignature, HelpCircle, Percent, Wrench } from "lucide-react";
 import { useApp } from "../components/AppContext";
 import { AppShell } from "../components/AppShell";
@@ -212,6 +212,32 @@ export function FreeInvoiceGeneratorPage() {
             }
           ]}
         />
+
+        <section className="mt-10 rounded-2xl border border-[#E2E7E3] bg-white p-5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-[#6B7A72]">
+            Trade-Specific Invoice &amp; Estimate Templates
+          </h2>
+          <div className="mt-3 flex flex-wrap gap-2.5">
+            <Link
+              to="/plumber-invoice-template"
+              className="rounded-xl border border-[#D9E0DC] bg-[#F5F6F2] px-3.5 py-2 text-xs font-semibold text-[#101915] transition hover:border-[#0F5132] hover:bg-[#E8F5EE] hover:text-[#0F5132]"
+            >
+              Plumber Invoice Template
+            </Link>
+            <Link
+              to="/electrician-invoice-template"
+              className="rounded-xl border border-[#D9E0DC] bg-[#F5F6F2] px-3.5 py-2 text-xs font-semibold text-[#101915] transition hover:border-[#0F5132] hover:bg-[#E8F5EE] hover:text-[#0F5132]"
+            >
+              Electrician Invoice Template
+            </Link>
+            <Link
+              to="/landscaper-invoice-template"
+              className="rounded-xl border border-[#D9E0DC] bg-[#F5F6F2] px-3.5 py-2 text-xs font-semibold text-[#101915] transition hover:border-[#0F5132] hover:bg-[#E8F5EE] hover:text-[#0F5132]"
+            >
+              Landscaper Invoice Template
+            </Link>
+          </div>
+        </section>
       </div>
     </AppShell>
   );
