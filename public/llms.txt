@@ -11,6 +11,9 @@ NoteBill turns incomplete, messy invoice notes into a professional invoice. It s
 - [Free Invoice Generator](https://notebill.app/free-invoice-generator): Turn rough job notes into a downloadable PDF invoice without an account
 - [Contractor Estimate Template](https://notebill.app/contractor-estimate-template): Build Good / Better / Best trade quotes with deposit requests and client e-signatures
 - [Materials Markup Calculator](https://notebill.app/materials-markup-calculator): Calculate parts markup vs. profit margin and send line items into an invoice
+- [Plumber Invoice Template](https://notebill.app/plumber-invoice-template): Free plumbing invoice and estimate template with service call, labor, and parts itemization
+- [Electrician Invoice Template](https://notebill.app/electrician-invoice-template): Free electrical invoice and panel-upgrade estimate template with permit and parts itemization
+- [Landscaper Invoice Template](https://notebill.app/landscaper-invoice-template): Free landscaping invoice and seasonal yard estimate template with crew hours and bulk materials
 - [Help](https://notebill.app/help): Help and guidance for using NoteBill
 - [Support](https://notebill.app/support): Support for NoteBill users
 - [Privacy Policy](https://notebill.app/privacy): NoteBill privacy policy
