@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
   Bell,
@@ -83,13 +83,31 @@ function getChaseStage(inv: SavedInvoiceListItem, todayIso: string): {
   };
 }
 
+const JOB_FILTERS = ["all", "draft", "sent", "overdue", "paid"] as const;
+type JobFilter = (typeof JOB_FILTERS)[number];
+
+function parseJobFilterParam(raw: string | null): JobFilter {
+  if (raw && (JOB_FILTERS as readonly string[]).includes(raw)) {
+    return raw as JobFilter;
+  }
+  return "all";
+}
+
 export function JobsPage() {
   const { session, profile, updateProfile, updateDraft, openAuthModal, showToast } = useApp();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [invoices, setInvoices] = useState<SavedInvoiceListItem[]>([]);
   const [loading, setLoading] = useState(false);
-  const [filter, setFilter] = useState<"all" | "draft" | "sent" | "overdue" | "paid">("all");
+  const [filter, setFilter] = useState<JobFilter>(() => parseJobFilterParam(searchParams.get("filter")));
+
+  useEffect(() => {
+    const param = searchParams.get("filter");
+    if (param !== null) {
+      setFilter(parseJobFilterParam(param));
+    }
+  }, [searchParams]);
   const [search, setSearch] = useState("");
   const [scratchInput, setScratchInput] = useState("");
   const [scratchNotes, setScratchNotes] = useState<ScratchpadNote[]>(() => getScratchpadNotes());
