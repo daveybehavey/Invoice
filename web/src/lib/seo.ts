@@ -53,6 +53,33 @@ const ROUTE_SEO: Array<[string, SeoEntry]> = [
     }
   ],
   [
+    "/plumber-invoice-template",
+    {
+      title: "Free Plumber Invoice & Estimate Template — NoteBill",
+      description:
+        "Turn plumbing service calls, water heater swaps, and leak repairs into clean itemized PDF invoices and estimates with zero signup.",
+      canonicalPath: "/plumber-invoice-template"
+    }
+  ],
+  [
+    "/electrician-invoice-template",
+    {
+      title: "Free Electrician Invoice & Estimate Template — NoteBill",
+      description:
+        "Generate itemized electrical invoices and panel-upgrade quotes with labor, breakers, wire, and permit fees separated cleanly — free PDF export.",
+      canonicalPath: "/electrician-invoice-template"
+    }
+  ],
+  [
+    "/landscaper-invoice-template",
+    {
+      title: "Free Landscaper Invoice & Estimate Template — NoteBill",
+      description:
+        "Create clear landscaping invoices and seasonal yard quotes with crew hours, mulch/sod materials, and green-waste haul-away — free PDF download.",
+      canonicalPath: "/landscaper-invoice-template"
+    }
+  ],
+  [
     "/create",
     {
       title: "Workbench — Create Invoice or Quote | NoteBill",
