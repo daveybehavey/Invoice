@@ -49,6 +49,7 @@ import {
   sendInvoiceEmail,
   trackClientRevenueSignal
 } from "../lib/api";
+import { trackGrowthEvent } from "../lib/growthAnalytics";
 import { parseRoughNotesInstant, TRADE_PRESETS } from "../lib/instantParser";
 import {
   archiveDraftLocally,
@@ -1705,6 +1706,7 @@ export function CreatePage() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <a
                       href={`sms:?&body=${encodeURIComponent(smsShareText)}`}
+                      onClick={() => trackGrowthEvent("invoice_sent", "v3_sms_share")}
                       className="inline-flex min-h-[44px] items-center rounded-lg bg-[#101915] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0F5132] sm:min-h-[36px]"
                     >
                       Text SMS
@@ -1713,6 +1715,7 @@ export function CreatePage() {
                       href={`https://wa.me/?text=${encodeURIComponent(smsShareText)}`}
                       target="_blank"
                       rel="noreferrer"
+                      onClick={() => trackGrowthEvent("invoice_sent", "v3_whatsapp_share")}
                       className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-[#0F5132] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#146C43] sm:min-h-[36px]"
                     >
                       <MessageCircle className="h-3 w-3" /> WhatsApp
@@ -1720,11 +1723,12 @@ export function CreatePage() {
                     {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          trackGrowthEvent("invoice_sent", "v3_native_share");
                           void navigator
                             .share({ title: `Invoice ${draft.invoice.invoiceNumber}`, text: smsShareText })
-                            .catch(() => undefined)
-                        }
+                            .catch(() => undefined);
+                        }}
                         className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#D9E0DC] bg-white px-3 py-1.5 text-xs font-semibold text-[#101915] sm:min-h-[36px]"
                       >
                         <Share2 className="h-3 w-3" /> Share

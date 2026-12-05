@@ -9,6 +9,7 @@ import {
   startProCheckoutSession,
   trackClientRevenueSignal
 } from "../lib/api";
+import { trackGrowthEvent } from "../lib/growthAnalytics";
 
 export function PricingPage() {
   const { session, plan, openAuthModal, showToast } = useApp();
@@ -29,6 +30,7 @@ export function PricingPage() {
     }
     setLoading(true);
     trackClientRevenueSignal("checkout_started", "v3_pricing");
+    trackGrowthEvent("checkout_start", "v3_pricing");
     try {
       const { checkoutUrl } = await startProCheckoutSession({
         successPath: "/brand?upgrade=success",
