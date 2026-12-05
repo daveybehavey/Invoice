@@ -1,4 +1,10 @@
 import { CheckCircle2, Copy, Plus, Sparkles, Trash2 } from "lucide-react";
+import {
+  buildViralFooterUrl,
+  trackGrowthEvent,
+  VIRAL_FOOTER_TAGLINE,
+  type ViralFooterSurface
+} from "../lib/growthAnalytics";
 import { computeInvoiceTotals, formatMoney, isLineUnpriced, resolveLineAmount, roundToCents } from "../lib/money";
 import type {
   BusinessProfile,
@@ -16,6 +22,7 @@ interface InvoicePaperSheetProps {
   customerEmail?: string;
   readOnly?: boolean;
   poweredByVisible?: boolean;
+  viralFooterSurface?: Extract<ViralFooterSurface, "invoice_sheet" | "client_portal">;
   selectedQuoteOptionId?: string;
   onSelectQuoteOption?: (optionId: string) => void;
   onChangeInvoice?: (next: FinishedInvoice) => void;
@@ -72,6 +79,7 @@ export function InvoicePaperSheet({
   customerEmail,
   readOnly = false,
   poweredByVisible = false,
+  viralFooterSurface = "invoice_sheet",
   selectedQuoteOptionId,
   onSelectQuoteOption,
   onChangeInvoice,
@@ -851,11 +859,23 @@ export function InvoicePaperSheet({
       </div>
 
       {poweredByVisible && (
-        <div className="mt-6 border-t border-[#E2E7E3]/70 pt-3 text-center text-[11px] text-[#6B7A72]">
-          Sent with <span className="font-semibold text-[#0F5132]">NoteBill</span> — Turn rough job notes into
-          invoices at{" "}
-          <a href="https://notebill.app" target="_blank" rel="noreferrer" className="underline">
-            notebill.app
+        <div
+          data-testid="notebill-viral-footer"
+          className="mt-6 border-t border-[#E2E7E3]/70 pt-3 text-center text-[11px] leading-relaxed text-[#6B7A72]"
+        >
+          <a
+            href={buildViralFooterUrl(viralFooterSurface, { documentType: invoice.documentType })}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => trackGrowthEvent("footer_click", `${viralFooterSurface}_footer`)}
+            className="inline-flex flex-wrap items-center justify-center gap-x-1 rounded-md px-1.5 py-1 transition hover:text-[#0F5132]"
+          >
+            <span>Sent with</span>
+            <span className="font-semibold text-[#0F5132] underline decoration-[#0F5132]/40 underline-offset-2">
+              NoteBill
+            </span>
+            <span>— free invoicing for trades</span>
+            <span className="sr-only">{VIRAL_FOOTER_TAGLINE}</span>
           </a>
         </div>
       )}

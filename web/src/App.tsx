@@ -19,11 +19,13 @@ import {
   PlumberInvoiceTemplatePage
 } from "./pages/TradeInvoicePages";
 import { RouteSeoSync } from "./lib/seo";
+import { GrowthReferralTracker } from "./lib/growthAnalytics";
 
 export function App() {
   return (
     <BrowserRouter>
       <RouteSeoSync />
+      <GrowthReferralTracker />
       <AppProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />

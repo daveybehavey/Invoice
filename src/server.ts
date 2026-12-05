@@ -154,12 +154,18 @@ import {
   GOOGLE_OAUTH_STATE_COOKIE_NAME,
   readCookieValue
 } from "./services/googleAuth.js";
-import { buildFreePlanLimitMessage, getAccountPlanSummary } from "./services/accountPlanPolicy.js";
+import {
+  buildFreePlanLimitMessage,
+  getAccountPlanSummary,
+  isOwnerOnProPlan,
+  isSavedInvoiceOwnerOnProPlan
+} from "./services/accountPlanPolicy.js";
 import { getInvoiceAuthPolicy } from "./services/invoiceAuthPolicy.js";
 import { getInvoiceAuthProviderCapabilities } from "./services/invoiceAuthProviders.js";
 import {
   getRevenueSignalsSnapshot,
   RevenueSignalNameSchema,
+  trackFirstSignupSignal,
   trackRevenueSignal
 } from "./services/revenueSignalsStore.js";
 
@@ -687,6 +693,10 @@ app.get("/api/auth/google/callback", async (req: Request, res: Response, next: N
       ownerId: created.session.userId,
       source: "auth_google"
     });
+    await trackFirstSignupSafely({
+      ownerId: created.session.userId,
+      source: "auth_google"
+    });
     clearStateCookie();
     res.redirect(
       buildGoogleAuthSuccessUrl({
@@ -737,6 +747,10 @@ app.post("/api/auth/session/verify", async (req: Request, res: Response, next: N
     const created = createAuthSessionForEmail(inspected.email);
     await trackRevenueSignalSafely({
       event: "account_signed_in",
+      ownerId: created.session.userId,
+      source: "auth_verify"
+    });
+    await trackFirstSignupSafely({
       ownerId: created.session.userId,
       source: "auth_verify"
     });
@@ -1641,6 +1655,7 @@ app.get("/api/public/invoices/:id/portal", async (req: Request, res: Response, n
     if (!invoice) {
       throw new HttpStatusError(404, "Portal link not found.");
     }
+    const ownerIsPro = await isSavedInvoiceOwnerOnProPlan(invoice.ownerId);
     // SEC-06: portal access is scoped to the single (invoiceId, token) pair.
     // Cross-invoice history is withdrawn: distinct customers can share a
     // name after trim/lowercase normalization, so name matching must never
@@ -1648,7 +1663,8 @@ app.get("/api/public/invoices/:id/portal", async (req: Request, res: Response, n
     // the history field, always empty.
     res.json({
       invoice: toPublicPortalInvoice(invoice),
-      history: []
+      history: [],
+      poweredByVisible: !ownerIsPro
     });
   } catch (error) {
     next(error);
@@ -2055,6 +2071,7 @@ app.post("/api/invoices/:id/send", async (req: Request, res: Response, next: Nex
       generation: claim.generation,
       trackingToken
     });
+    const senderIsPro = await isOwnerOnProPlan(ownerId, getAuthSessionFromRequest(req));
     const openTrackingPixelUrl = `${resolvePublicBaseUrl(req)}/api/invoices/${invoiceId}/delivery/opened/pixel?token=${encodeURIComponent(trackingToken)}`;
     let sendResult;
     try {
@@ -2063,6 +2080,7 @@ app.post("/api/invoices/:id/send", async (req: Request, res: Response, next: Nex
         invoice: freshInvoice.invoiceData.finishedInvoice,
         invoiceId,
         openTrackingPixelUrl,
+        poweredByVisible: !senderIsPro,
         idempotencyKey: claim.providerIdempotencyKey
       });
     } catch (error) {
@@ -2504,6 +2522,19 @@ async function trackRevenueSignalSafely(input: {
     // Revenue telemetry should never block invoice work.
     // eslint-disable-next-line no-console
     console.error("Failed to track revenue signal", error);
+  }
+}
+
+async function trackFirstSignupSafely(input: {
+  ownerId: string;
+  source: string;
+}): Promise<void> {
+  try {
+    await trackFirstSignupSignal(input);
+  } catch (error) {
+    // Revenue telemetry should never block sign-in.
+    // eslint-disable-next-line no-console
+    console.error("Failed to track first signup signal", error);
   }
 }
 
