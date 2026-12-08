@@ -7,6 +7,7 @@ import { InvoicePaperSheet } from "../components/InvoicePaperSheet";
 import { parseRoughNotesInstant, TRADE_PRESETS } from "../lib/instantParser";
 import { computeDueDate, formatMoney, generateInvoiceNumber, roundToCents, syncFinishedInvoiceTotals } from "../lib/money";
 import { exportInvoicePdf } from "../lib/pdfExport";
+import { TRADE_CATALOG_LIST } from "../../../src/seo/tradeCatalog.js";
 import type { FinishedInvoice, QuoteOption } from "../lib/types";
 
 function ToolFaqSection({ items }: { items: Array<{ q: string; a: string }> }) {
@@ -218,24 +219,15 @@ export function FreeInvoiceGeneratorPage() {
             Trade-Specific Invoice &amp; Estimate Templates
           </h2>
           <div className="mt-3 flex flex-wrap gap-2.5">
-            <Link
-              to="/plumber-invoice-template"
-              className="rounded-xl border border-[#D9E0DC] bg-[#F5F6F2] px-3.5 py-2 text-xs font-semibold text-[#101915] transition hover:border-[#0F5132] hover:bg-[#E8F5EE] hover:text-[#0F5132]"
-            >
-              Plumber Invoice Template
-            </Link>
-            <Link
-              to="/electrician-invoice-template"
-              className="rounded-xl border border-[#D9E0DC] bg-[#F5F6F2] px-3.5 py-2 text-xs font-semibold text-[#101915] transition hover:border-[#0F5132] hover:bg-[#E8F5EE] hover:text-[#0F5132]"
-            >
-              Electrician Invoice Template
-            </Link>
-            <Link
-              to="/landscaper-invoice-template"
-              className="rounded-xl border border-[#D9E0DC] bg-[#F5F6F2] px-3.5 py-2 text-xs font-semibold text-[#101915] transition hover:border-[#0F5132] hover:bg-[#E8F5EE] hover:text-[#0F5132]"
-            >
-              Landscaper Invoice Template
-            </Link>
+            {TRADE_CATALOG_LIST.map((trade) => (
+              <Link
+                key={trade.path}
+                to={trade.path}
+                className="rounded-xl border border-[#D9E0DC] bg-[#F5F6F2] px-3.5 py-2 text-xs font-semibold text-[#101915] transition hover:border-[#0F5132] hover:bg-[#E8F5EE] hover:text-[#0F5132]"
+              >
+                {trade.shortLabel}
+              </Link>
+            ))}
           </div>
         </section>
       </div>

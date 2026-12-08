@@ -156,6 +156,7 @@ import {
   readCookieValue
 } from "./services/googleAuth.js";
 import { injectRouteSeoHtml } from "./seo/routeSeo.js";
+import { TRADE_ROUTE_PATHS } from "./seo/tradeCatalog.js";
 import {
   buildFreePlanLimitMessage,
   getAccountPlanSummary,
@@ -257,9 +258,7 @@ const spaRoutes = [
   "/free-invoice-generator",
   "/contractor-estimate-template",
   "/materials-markup-calculator",
-  "/plumber-invoice-template",
-  "/electrician-invoice-template",
-  "/landscaper-invoice-template",
+  ...TRADE_ROUTE_PATHS,
   "/create",
   "/jobs",
   "/brand",

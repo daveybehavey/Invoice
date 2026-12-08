@@ -13,11 +13,8 @@ import {
   FreeInvoiceGeneratorPage,
   MaterialsMarkupCalculatorPage
 } from "./pages/ToolPages";
-import {
-  ElectricianInvoiceTemplatePage,
-  LandscaperInvoiceTemplatePage,
-  PlumberInvoiceTemplatePage
-} from "./pages/TradeInvoicePages";
+import { TRADE_CATALOG_LIST } from "../../src/seo/tradeCatalog.js";
+import { TradeInvoiceLandingPage } from "./pages/TradeInvoicePages";
 import { RouteSeoSync } from "./lib/seo";
 import { GrowthReferralTracker } from "./lib/growthAnalytics";
 
@@ -33,9 +30,13 @@ export function App() {
           <Route path="/free-invoice-generator" element={<FreeInvoiceGeneratorPage />} />
           <Route path="/contractor-estimate-template" element={<ContractorEstimateTemplatePage />} />
           <Route path="/materials-markup-calculator" element={<MaterialsMarkupCalculatorPage />} />
-          <Route path="/plumber-invoice-template" element={<PlumberInvoiceTemplatePage />} />
-          <Route path="/electrician-invoice-template" element={<ElectricianInvoiceTemplatePage />} />
-          <Route path="/landscaper-invoice-template" element={<LandscaperInvoiceTemplatePage />} />
+          {TRADE_CATALOG_LIST.map((trade) => (
+            <Route
+              key={trade.path}
+              path={trade.path}
+              element={<TradeInvoiceLandingPage key={trade.slug} slug={trade.slug} />}
+            />
+          ))}
 
           {/* Unified V3 Create + Legacy Intake/Manual/Import Aliases */}
           <Route path="/create" element={<CreatePage />} />
