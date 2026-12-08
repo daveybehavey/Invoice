@@ -38,12 +38,14 @@ test("trade SEO landing pages serve 200 V3 HTML and appear in sitemap.xml and ll
 
 test("trade SEO pages define unique route metadata, JSON-LD schema, and cross-tool internal links", () => {
   const root = process.cwd();
-  const seoSrc = fs.readFileSync(path.join(root, "web/src/lib/seo.ts"), "utf8");
+  const seoSrc = fs.readFileSync(path.join(root, "src/seo/routeSeo.ts"), "utf8");
+  const webSeoSrc = fs.readFileSync(path.join(root, "web/src/lib/seo.ts"), "utf8");
   const tradeSrc = fs.readFileSync(path.join(root, "web/src/pages/TradeInvoicePages.tsx"), "utf8");
   const toolSrc = fs.readFileSync(path.join(root, "web/src/pages/ToolPages.tsx"), "utf8");
 
+  assert.match(webSeoSrc, /routeSeo/);
   for (const route of TRADE_ROUTES) {
-    assert.ok(seoSrc.includes(`"${route}"`), `seo.ts missing ${route}`);
+    assert.ok(seoSrc.includes(`"${route}"`), `routeSeo.ts missing ${route}`);
     assert.ok(toolSrc.includes(`to="${route}"`), `ToolPages.tsx missing internal link to ${route}`);
   }
 

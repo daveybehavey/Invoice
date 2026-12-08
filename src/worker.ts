@@ -1,4 +1,5 @@
 import { httpServerHandler } from "cloudflare:node";
 import "./server.js";
+import { createWorkerHandler } from "./workerEdge.js";
 
-export default httpServerHandler({ port: 3000 });
+export default createWorkerHandler(httpServerHandler({ port: 3000 }));

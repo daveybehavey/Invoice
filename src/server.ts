@@ -1,5 +1,6 @@
 import { toAmountMajor, supportsStripeIsoUnits } from "./lib/currencyUnits.js";
 import "dotenv/config";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
@@ -154,6 +155,7 @@ import {
   GOOGLE_OAUTH_STATE_COOKIE_NAME,
   readCookieValue
 } from "./services/googleAuth.js";
+import { injectRouteSeoHtml } from "./seo/routeSeo.js";
 import {
   buildFreePlanLimitMessage,
   getAccountPlanSummary,
@@ -239,7 +241,15 @@ app.post(
   }
 );
 app.use(express.json({ limit: "4mb" }));
-app.use(express.static(publicDir));
+app.use(express.static(publicDir, { index: false }));
+
+function sendSpaHtml(req: Request, res: Response, next: NextFunction): void {
+  fs.readFile(path.join(publicDir, "index.html"), "utf8")
+    .then((html) => {
+      res.type("html").send(injectRouteSeoHtml(html, req.path));
+    })
+    .catch(next);
+}
 
 const spaRoutes = [
   "/",
@@ -275,17 +285,11 @@ const spaRoutes = [
   "/data-deletion",
   "/delete-account"
 ];
-app.get(spaRoutes, (_req: Request, res: Response) => {
-  res.sendFile(path.join(publicDir, "index.html"));
-});
+app.get(spaRoutes, sendSpaHtml);
 
-app.get("/invoices", (_req: Request, res: Response) => {
-  res.sendFile(path.join(publicDir, "index.html"));
-});
+app.get("/invoices", sendSpaHtml);
 
-app.get("/portal/:invoiceId/:token", (_req: Request, res: Response) => {
-  res.sendFile(path.join(publicDir, "index.html"));
-});
+app.get("/portal/:invoiceId/:token", sendSpaHtml);
 
 app.get("/health", (_req: Request, res: Response) => {
   res.json({ ok: true });
