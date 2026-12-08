@@ -1422,6 +1422,80 @@ export async function getInvoiceDeliverySummariesByInvoiceIds(input: {
   return result;
 }
 
+export interface InvoiceReminderHistoryItem {
+  claimId: string;
+  purpose: string;
+  recipientEmail: string;
+  status: DeliveryClaimStatus;
+  outcomeKind?: DeliveryOutcomeKind;
+  mode?: DeliveryMode;
+  provider?: DeliveryProvider;
+  createdAt: string;
+  updatedAt: string;
+  openedAt?: string;
+}
+
+export async function getInvoiceReminderHistory(input: {
+  ownerId: string;
+  invoiceId: string;
+}): Promise<InvoiceReminderHistoryItem[]> {
+  const store = await readStore();
+  const reminderClaims = store.claims
+    .filter(
+      (claim) =>
+        claim.ownerId === input.ownerId &&
+        claim.invoiceId === input.invoiceId &&
+        claim.basePurpose === "reminder"
+    )
+    .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt));
+
+  return reminderClaims.map((claim) => {
+    const openEvent = store.events.find(
+      (event) =>
+        event.ownerId === input.ownerId &&
+        event.invoiceId === input.invoiceId &&
+        event.kind === "opened" &&
+        (event.claimId === claim.claimId || event.attemptId === claim.attemptId)
+    );
+    return {
+      claimId: claim.claimId,
+      purpose: claim.purpose,
+      recipientEmail: claim.recipientEmail,
+      status: claim.status,
+      outcomeKind: claim.outcomeKind ?? undefined,
+      mode: claim.mode ?? undefined,
+      provider: claim.provider ?? undefined,
+      createdAt: claim.createdAt,
+      updatedAt: claim.updatedAt,
+      openedAt: openEvent?.occurredAt
+    };
+  });
+}
+
+export async function getInvoiceReminderHistoryCountsByInvoiceIds(input: {
+  ownerId: string;
+  invoiceIds: string[];
+}): Promise<Record<string, { reminderCount: number; lastReminderAt: string | null }>> {
+  const store = await readStore();
+  const ids = new Set(input.invoiceIds);
+  const out: Record<string, { reminderCount: number; lastReminderAt: string | null }> = {};
+  for (const claim of store.claims) {
+    if (claim.ownerId !== input.ownerId || !ids.has(claim.invoiceId) || claim.basePurpose !== "reminder") {
+      continue;
+    }
+    if (claim.outcomeKind !== "accepted" && claim.outcomeKind !== "delivered" && claim.outcomeKind !== "recorded") {
+      continue;
+    }
+    const existing = out[claim.invoiceId] ?? { reminderCount: 0, lastReminderAt: null };
+    existing.reminderCount += 1;
+    if (!existing.lastReminderAt || Date.parse(claim.updatedAt) > Date.parse(existing.lastReminderAt)) {
+      existing.lastReminderAt = claim.updatedAt;
+    }
+    out[claim.invoiceId] = existing;
+  }
+  return out;
+}
+
 export async function getInvoiceDeliveryStoreSummary(): Promise<{
   entryCount: number;
   sentCount: number;

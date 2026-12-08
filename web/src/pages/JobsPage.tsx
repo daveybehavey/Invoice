@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../components/AppContext";
 import { AppShell } from "../components/AppShell";
+import { PaymentReminderDrawer } from "../components/PaymentReminderDrawer";
 import { VoiceMicButton } from "../components/VoiceMicButton";
 import {
   deleteSavedInvoice,
@@ -117,6 +118,7 @@ export function JobsPage() {
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentNote, setPaymentNote] = useState("");
   const [paymentBusy, setPaymentBusy] = useState(false);
+  const [reminderModalInvoice, setReminderModalInvoice] = useState<SavedInvoiceListItem | null>(null);
 
   const loadInvoices = useCallback(async () => {
     if (!session) {
@@ -637,7 +639,15 @@ export function JobsPage() {
                         onClick={() => void handleSendNudge(inv.invoiceId)}
                         className="rounded-lg bg-[#101915] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#0F5132]"
                       >
-                        Email Nudge
+                        Remind Now
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setReminderModalInvoice(inv)}
+                        className="rounded-lg border border-[#D9E0DC] bg-white px-2.5 py-1 text-xs font-semibold text-[#101915] hover:border-[#0F5132]"
+                      >
+                        Schedule &amp; History
+                        {(inv.delivery?.reminderCount ?? 0) > 0 ? ` (${inv.delivery?.reminderCount})` : ""}
                       </button>
                       <a
                         href={`sms:?&body=${encodeURIComponent(stage.nudgeText)}`}
@@ -820,6 +830,28 @@ export function JobsPage() {
                         </button>
                         {inv.status !== "paid" && (
                           <>
+                            {inv.status === "sent" && (
+                              <button
+                                type="button"
+                                onClick={() => void handleSendNudge(inv.invoiceId)}
+                                title="Send Payment Reminder Now"
+                                className="rounded-lg bg-[#101915] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0F5132]"
+                              >
+                                <Bell className="mr-1 inline h-3.5 w-3.5" />
+                                Remind Now
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setReminderModalInvoice(inv)}
+                              title="Reminder Schedule & History"
+                              className="rounded-lg border border-[#D9E0DC] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#101915] hover:border-[#0F5132] hover:bg-[#F5F6F2]"
+                            >
+                              Reminders
+                              {(inv.delivery?.reminderCount ?? 0) > 0
+                                ? ` (${inv.delivery?.reminderCount})`
+                                : ""}
+                            </button>
                             <button
                               type="button"
                               onClick={() => openPaymentModal(inv)}
@@ -1034,6 +1066,15 @@ export function JobsPage() {
             </div>
           </div>
         </div>
+      )}
+      {reminderModalInvoice && (
+        <PaymentReminderDrawer
+          invoice={reminderModalInvoice}
+          currency={profile.defaultCurrency}
+          onClose={() => setReminderModalInvoice(null)}
+          onReminderSent={() => void loadInvoices()}
+          showToast={showToast}
+        />
       )}
     </AppShell>
   );

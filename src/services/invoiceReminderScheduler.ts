@@ -315,7 +315,7 @@ export async function runDueInvoiceReminders(context: ReminderContext): Promise<
 }
 
 export async function sendInvoiceReminderById(
-  context: ReminderContext & { invoiceId: string }
+  context: ReminderContext & { invoiceId: string; customMessage?: string }
 ): Promise<{
   invoiceId: string;
   invoiceNumber: string;
@@ -432,6 +432,7 @@ export async function sendInvoiceReminderById(
       invoiceId: context.invoiceId,
       openTrackingPixelUrl,
       messageType: "reminder",
+      customMessage: context.customMessage,
       idempotencyKey: claim.providerIdempotencyKey
     });
   } catch (error) {
