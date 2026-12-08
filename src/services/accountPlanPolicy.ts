@@ -99,6 +99,41 @@ export function buildFreePlanLimitMessage(summary: AccountPlanSummary): string {
   return `Free plan limit reached (${summary.usage.invoicesCreated}/${limit} invoices this month). Upgrade to save more.`;
 }
 
+export async function isOwnerOnProPlan(
+  ownerId: string,
+  authSession?: InvoiceAuthSession | null
+): Promise<boolean> {
+  return (await resolveAccountPlanTier(authSession, ownerId)) === "pro";
+}
+
+/**
+ * Read-only branding helper for persisted invoices viewed on the public client
+ * portal (where the viewer is the recipient, not the authenticated sender).
+ * Only determines whether the free-tier viral footer should be hidden; never
+ * grants paid capabilities to an unauthenticated caller.
+ */
+export async function isSavedInvoiceOwnerOnProPlan(savedOwnerId: string): Promise<boolean> {
+  const normalizedOwnerId = savedOwnerId.trim();
+  if (!normalizedOwnerId) {
+    return false;
+  }
+  if (resolveDefaultPlan() === "pro") {
+    return true;
+  }
+  const proUserIds = parseCsvToSet(process.env.INVOICE_PRO_USER_IDS);
+  const proOwnerIds = parseCsvToSet(process.env.INVOICE_PRO_OWNER_IDS);
+  if (proUserIds.has(normalizedOwnerId) || proOwnerIds.has(normalizedOwnerId)) {
+    return true;
+  }
+  if (normalizedOwnerId.startsWith("usr_")) {
+    return hasActiveStripeEntitlement({
+      ownerId: normalizedOwnerId,
+      userId: normalizedOwnerId
+    });
+  }
+  return false;
+}
+
 async function resolveAccountPlanTier(
   authSession: InvoiceAuthSession | null | undefined,
   ownerId: string

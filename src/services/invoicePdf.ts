@@ -985,7 +985,7 @@ function renderFooter(
     .slice(0, 3)
     .join("   ");
   const poweredLine = options.poweredByVisible
-    ? "Powered by NoteBill (notebill.app)"
+    ? "Sent with NoteBill — free invoicing for trades (notebill.app)"
     : "";
   if (!footerLine && !poweredLine) {
     return;

@@ -350,7 +350,7 @@ export async function sendInvoiceReminder(id: string): Promise<{ warning?: strin
 export async function fetchPublicPortalInvoice(
   id: string,
   token: string
-): Promise<{ invoice: SavedInvoiceFull; history: unknown[] }> {
+): Promise<{ invoice: SavedInvoiceFull; history: unknown[]; poweredByVisible?: boolean }> {
   return apiRequest(
     `/api/public/invoices/${encodeURIComponent(id)}/portal?token=${encodeURIComponent(token)}`
   );

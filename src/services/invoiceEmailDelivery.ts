@@ -137,6 +137,11 @@ type SendInvoiceEmailInput = {
   openTrackingPixelUrl: string;
   messageType?: "invoice" | "reminder";
   /**
+   * Free-tier viral footer toggle. Hidden for Pro senders; defaults to true
+   * when omitted to keep free-tier / legacy callers safe.
+   */
+  poweredByVisible?: boolean;
+  /**
    * Slice 0 (§C): the durable claim's derived provider idempotency key.
    * When present it is sent to the provider (Resend `Idempotency-Key`
    * header; SMTP2GO custom header) so a retried dispatch of the same
@@ -163,6 +168,8 @@ const RESEND_API_URL = "https://api.resend.com/emails";
 const RESEND_DOMAINS_API_URL = "https://api.resend.com/domains";
 const SMTP2GO_API_URL = "https://api.smtp2go.com/v3/email/send";
 const DEFAULT_FROM_EMAIL = "NoteBill <invoices@notebill.app>";
+export const VIRAL_FOOTER_EMAIL_URL =
+  "https://notebill.app/?utm_source=notebill_footer&utm_medium=email_footer&utm_campaign=sent_with_notebill";
 const RESEND_REQUEST_TIMEOUT_MS = 12_000;
 const RESEND_VERIFICATION_CACHE_TTL_MS = 60_000;
 
@@ -633,6 +640,7 @@ function buildInvoiceEmailText(input: SendInvoiceEmailInput): string {
     input.messageType === "reminder"
       ? `This is a reminder for invoice${invoiceNumber ? ` (${invoiceNumber})` : ""}${issueDate ? ` dated ${issueDate}` : ""}.`
       : `Here is your invoice${invoiceNumber ? ` (${invoiceNumber})` : ""}${issueDate ? ` dated ${issueDate}` : ""}.`;
+  const showViralFooter = input.poweredByVisible !== false;
   return [
     `Hi ${customerName},`,
     "",
@@ -643,10 +651,10 @@ function buildInvoiceEmailText(input: SendInvoiceEmailInput): string {
     `Total due: ${total}`,
     dueDate ? `Due date: ${dueDate}` : "",
     paymentLine,
-    "",
-    "Sent with NoteBill."
+    showViralFooter ? "" : null,
+    showViralFooter ? `Sent with NoteBill — free invoicing for trades (${VIRAL_FOOTER_EMAIL_URL})` : null
   ]
-    .filter(Boolean)
+    .filter((line): line is string => Boolean(line))
     .join("\n");
 }
 
@@ -702,7 +710,11 @@ function buildInvoiceEmailHtml(input: SendInvoiceEmailInput): string {
                 </table>
                 <p style="margin:16px 0 0 0;font-size:16px;font-weight:700;color:#0f172a;">Total due: ${total}</p>
                 ${paymentBlock}
-                <p style="margin:18px 0 0 0;font-size:12px;color:#64748b;">Sent with NoteBill.</p>
+                ${
+                  input.poweredByVisible !== false
+                    ? `<p style="margin:18px 0 0 0;padding-top:12px;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">Sent with <a href="${escapeAttribute(VIRAL_FOOTER_EMAIL_URL)}" style="color:#0f5132;font-weight:600;text-decoration:underline;">NoteBill — free invoicing for trades</a></p>`
+                    : ""
+                }
                 <img src="${escapeAttribute(input.openTrackingPixelUrl)}" alt="" width="1" height="1" style="display:block;border:0;outline:none;" />
               </td>
             </tr>

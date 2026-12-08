@@ -10,6 +10,7 @@ import {
   fetchPublicPortalInvoice,
   submitPublicPortalPaymentNotice
 } from "../lib/api";
+import { buildViralFooterUrl, trackGrowthEvent, VIRAL_FOOTER_TAGLINE } from "../lib/growthAnalytics";
 import { computeInvoiceTotals, deriveEffectiveTaxRate, formatMoney, roundToCents } from "../lib/money";
 import { exportInvoicePdf } from "../lib/pdfExport";
 import type { SavedInvoiceFull } from "../lib/types";
@@ -18,6 +19,7 @@ export function PortalPage() {
   const { invoiceId, token } = useParams<{ invoiceId: string; token: string }>();
   const { profile, showToast } = useApp();
   const [record, setRecord] = useState<SavedInvoiceFull | null>(null);
+  const [poweredByVisible, setPoweredByVisible] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,6 +41,7 @@ export function PortalPage() {
       .then((res) => {
         if (!active) return;
         setRecord(res.invoice);
+        setPoweredByVisible(res.poweredByVisible !== false);
         const recTier = res.invoice.invoiceData.finishedInvoice.quoteOptions?.find((o) => o.recommended);
         if (recTier) setSelectedOptionId(recTier.id);
       })
@@ -187,7 +190,7 @@ export function PortalPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => void exportInvoicePdf({ invoice: inv, profile: portalProfile, poweredByVisible: true })}
+              onClick={() => void exportInvoicePdf({ invoice: inv, profile: portalProfile, poweredByVisible })}
               className="inline-flex items-center gap-2 rounded-xl border border-[#D9E0DC] bg-white px-4 py-2.5 text-sm font-semibold text-[#101915] hover:bg-[#F5F6F2]"
             >
               <Download className="h-4 w-4 text-[#0F5132]" />
@@ -328,25 +331,35 @@ export function PortalPage() {
           profile={portalProfile}
           taxRate={derivedTaxRate}
           readOnly
-          poweredByVisible
+          poweredByVisible={poweredByVisible}
+          viralFooterSurface="client_portal"
           selectedQuoteOptionId={selectedOptionId}
           onSelectQuoteOption={isQuote && !inv.quoteApproval ? setSelectedOptionId : undefined}
         />
       </div>
 
-      <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E7E3] bg-white px-5 py-3.5 text-xs text-[#47554E]">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 shrink-0 text-[#0F5132]" />
-          <span>Send invoices like this from your phone in seconds</span>
-        </div>
-        <Link
-          to="/free-invoice-generator"
-          className="inline-flex items-center gap-1 rounded-lg bg-[#E8F5EE] px-3 py-1.5 font-bold text-[#0F5132] hover:bg-[#0F5132] hover:text-white"
+      {poweredByVisible && (
+        <div
+          data-testid="notebill-portal-viral-footer"
+          className="no-print mt-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-[#E2E7E3] bg-white px-4 py-3.5 text-xs text-[#47554E] sm:flex-row sm:items-center sm:px-5"
         >
-          <span>Try NoteBill Free</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </div>
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 shrink-0 text-[#0F5132]" />
+            <span>{VIRAL_FOOTER_TAGLINE}</span>
+          </div>
+          <Link
+            to={buildViralFooterUrl("portal_banner", {
+              documentType: inv.documentType,
+              relativePath: "/free-invoice-generator"
+            })}
+            onClick={() => trackGrowthEvent("footer_click", "client_portal_banner")}
+            className="inline-flex min-h-[40px] w-full items-center justify-center gap-1 rounded-lg bg-[#E8F5EE] px-3.5 py-2 font-bold text-[#0F5132] transition hover:bg-[#0F5132] hover:text-white sm:min-h-[34px] sm:w-auto sm:py-1.5"
+          >
+            <span>Try NoteBill Free</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
     </AppShell>
   );
 }

@@ -30,7 +30,11 @@ export const RevenueSignalNameSchema = z.enum([
   "client_memory_reused",
   "recurring_schedule_set",
   "checkout_started",
+  "checkout_start",
   "account_signed_in",
+  "signup",
+  "footer_click",
+  "referral_visit",
   "scratchpad_note_saved",
   "scratchpad_voice_note_transcribed",
   "scratchpad_note_used_in_invoice",
@@ -59,7 +63,11 @@ const OwnerSignalStatsSchema = z.object({
   clientMemoryReused: z.number().int().nonnegative().default(0),
   recurringScheduleSet: z.number().int().nonnegative().default(0),
   checkoutStarted: z.number().int().nonnegative().default(0),
+  checkoutStart: z.number().int().nonnegative().default(0),
   accountSignedIn: z.number().int().nonnegative().default(0),
+  signup: z.number().int().nonnegative().default(0),
+  footerClick: z.number().int().nonnegative().default(0),
+  referralVisit: z.number().int().nonnegative().default(0),
   scratchpadNoteSaved: z.number().int().nonnegative().default(0),
   scratchpadVoiceNoteTranscribed: z.number().int().nonnegative().default(0),
   scratchpadNoteUsedInInvoice: z.number().int().nonnegative().default(0),
@@ -122,6 +130,46 @@ export async function trackRevenueSignal(input: {
   });
 }
 
+export async function trackFirstSignupSignal(input: {
+  ownerId: string;
+  source?: string;
+}): Promise<boolean> {
+  const ownerKey = hashOwnerId(input.ownerId);
+  const source = typeof input.source === "string" && input.source.trim() ? input.source.trim() : "server";
+  let recorded = false;
+  await mutateSnapshot(async (snapshot) => {
+    const existing = snapshot.owners[ownerKey];
+    if (existing && existing.signup > 0) {
+      return;
+    }
+    const now = new Date().toISOString();
+    const ownerStats =
+      existing ??
+      OwnerSignalStatsSchema.parse({
+        firstSeenAt: now,
+        lastSeenAt: now
+      });
+
+    ownerStats.lastSeenAt = now;
+    applyOwnerEvent(ownerStats, "signup");
+    snapshot.owners[ownerKey] = ownerStats;
+    snapshot.totalEvents += 1;
+    snapshot.byEvent.signup = (snapshot.byEvent.signup ?? 0) + 1;
+    snapshot.recentEvents = [
+      ...snapshot.recentEvents,
+      {
+        at: now,
+        event: "signup" as const,
+        ownerKey,
+        source
+      }
+    ].slice(-MAX_RECENT_EVENTS);
+    snapshot.updatedAt = now;
+    recorded = true;
+  });
+  return recorded;
+}
+
 export async function getRevenueSignalsSnapshot(): Promise<
   RevenueSignalsSnapshot & {
     source: string;
@@ -138,6 +186,10 @@ export async function getRevenueSignalsSnapshot(): Promise<
       clientMemoryOwners: number;
       recurringScheduleOwners: number;
       checkoutOwners: number;
+      checkoutStartOwners: number;
+      signupOwners: number;
+      footerClickOwners: number;
+      referralVisitOwners: number;
       scratchpadOwners: number;
       scratchpadVoiceOwners: number;
       scratchpadInvoiceOwners: number;
@@ -166,6 +218,10 @@ export async function getRevenueSignalsSnapshot(): Promise<
       clientMemoryOwners: owners.filter((owner) => owner.clientMemoryReused > 0).length,
       recurringScheduleOwners: owners.filter((owner) => owner.recurringScheduleSet > 0).length,
       checkoutOwners: owners.filter((owner) => owner.checkoutStarted > 0).length,
+      checkoutStartOwners: owners.filter((owner) => owner.checkoutStart > 0 || owner.checkoutStarted > 0).length,
+      signupOwners: owners.filter((owner) => owner.signup > 0).length,
+      footerClickOwners: owners.filter((owner) => owner.footerClick > 0).length,
+      referralVisitOwners: owners.filter((owner) => owner.referralVisit > 0).length,
       scratchpadOwners: owners.filter((owner) => owner.scratchpadNoteSaved > 0).length,
       scratchpadVoiceOwners: owners.filter((owner) => owner.scratchpadVoiceNoteTranscribed > 0).length,
       scratchpadInvoiceOwners: owners.filter((owner) => owner.scratchpadNoteUsedInInvoice > 0).length,
@@ -199,8 +255,16 @@ function applyOwnerEvent(ownerStats: z.infer<typeof OwnerSignalStatsSchema>, eve
     ownerStats.recurringScheduleSet += 1;
   } else if (event === "checkout_started") {
     ownerStats.checkoutStarted += 1;
+  } else if (event === "checkout_start") {
+    ownerStats.checkoutStart += 1;
   } else if (event === "account_signed_in") {
     ownerStats.accountSignedIn += 1;
+  } else if (event === "signup") {
+    ownerStats.signup += 1;
+  } else if (event === "footer_click") {
+    ownerStats.footerClick += 1;
+  } else if (event === "referral_visit") {
+    ownerStats.referralVisit += 1;
   } else if (event === "scratchpad_note_saved") {
     ownerStats.scratchpadNoteSaved += 1;
   } else if (event === "scratchpad_voice_note_transcribed") {
