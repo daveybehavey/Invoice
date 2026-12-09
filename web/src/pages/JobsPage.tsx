@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../components/AppContext";
 import { AppShell } from "../components/AppShell";
+import { RecurringInvoicesPanel } from "../components/RecurringInvoicesPanel";
 import { VoiceMicButton } from "../components/VoiceMicButton";
 import {
   deleteSavedInvoice,
@@ -34,12 +35,19 @@ import {
 import { estimateNotesValue, parseRoughNotesInstant } from "../lib/instantParser";
 import {
   addScratchpadNote,
+  archiveDraftLocally,
   deleteLocalDraft,
   deleteScratchpadNote,
   getLocalDraftHistory,
   getScratchpadNotes
 } from "../lib/localStore";
 import { formatMoney, roundToCents } from "../lib/money";
+import {
+  collectDueAutoDrafts,
+  getRecurringSchedules,
+  saveRecurringSchedules,
+  type RecurringInvoiceSchedule
+} from "../lib/recurringInvoices";
 import type { LocalDraftSnapshot, SavedInvoiceListItem, ScratchpadNote } from "../lib/types";
 
 function getChaseStage(inv: SavedInvoiceListItem, todayIso: string): {
@@ -112,6 +120,9 @@ export function JobsPage() {
   const [scratchInput, setScratchInput] = useState("");
   const [scratchNotes, setScratchNotes] = useState<ScratchpadNote[]>(() => getScratchpadNotes());
   const [localDrafts, setLocalDrafts] = useState<LocalDraftSnapshot[]>(() => getLocalDraftHistory());
+  const [recurringSchedules, setRecurringSchedules] = useState<RecurringInvoiceSchedule[]>(() =>
+    getRecurringSchedules()
+  );
   const [reviewAskInvoice, setReviewAskInvoice] = useState<SavedInvoiceListItem | null>(null);
   const [paymentModalInvoice, setPaymentModalInvoice] = useState<SavedInvoiceListItem | null>(null);
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -139,6 +150,29 @@ export function JobsPage() {
   }, [loadInvoices]);
 
   const todayIso = new Date().toISOString().slice(0, 10);
+
+  useEffect(() => {
+    const { updatedSchedules, createdDrafts } = collectDueAutoDrafts(
+      getRecurringSchedules(),
+      profile,
+      todayIso
+    );
+    if (createdDrafts.length > 0) {
+      saveRecurringSchedules(updatedSchedules);
+      setRecurringSchedules(updatedSchedules);
+      let latestDrafts = getLocalDraftHistory();
+      for (const draft of createdDrafts) {
+        latestDrafts = archiveDraftLocally(draft);
+      }
+      setLocalDrafts(latestDrafts);
+      showToast(
+        `Auto-drafted ${createdDrafts.length} recurring ${
+          createdDrafts.length === 1 ? "invoice" : "invoices"
+        } into Local Drafts.`,
+        "success"
+      );
+    }
+  }, [profile, todayIso, showToast]);
   const isOverdue = (inv: SavedInvoiceListItem) =>
     inv.status === "sent" &&
     (inv.balanceDue ?? inv.total ?? 0) > 0 &&
@@ -528,6 +562,22 @@ export function JobsPage() {
             </div>
           )}
         </section>
+
+        {/* Recurring Invoices (Pro Engine #2) */}
+        <RecurringInvoicesPanel
+          schedules={recurringSchedules}
+          profile={profile}
+          todayIso={todayIso}
+          onChangeSchedules={(next) => {
+            saveRecurringSchedules(next);
+            setRecurringSchedules(next);
+          }}
+          onOpenDraft={(draft) => {
+            updateDraft(draft);
+            navigate("/create");
+          }}
+          onToast={showToast}
+        />
 
         {/* Recent Local Drafts (This Device) */}
         {localDrafts.length > 0 && (
