@@ -14,6 +14,16 @@ NoteBill turns incomplete, messy invoice notes into a professional invoice. It s
 - [Plumber Invoice Template](https://notebill.app/plumber-invoice-template): Free plumbing invoice and estimate template with service call, labor, and parts itemization
 - [Electrician Invoice Template](https://notebill.app/electrician-invoice-template): Free electrical invoice and panel-upgrade estimate template with permit and parts itemization
 - [Landscaper Invoice Template](https://notebill.app/landscaper-invoice-template): Free landscaping invoice and seasonal yard estimate template with crew hours and bulk materials
+- [HVAC Invoice Template](https://notebill.app/hvac-invoice-template): Free HVAC invoice and estimate template for furnace, AC repair, refrigerant, and heat-pump quotes
+- [Roofing Invoice Template](https://notebill.app/roofing-invoice-template): Free roofing invoice and estimate template with shingle squares, flashing, decking, and disposal lines
+- [Painting Invoice Template](https://notebill.app/painting-invoice-template): Free interior and exterior painting invoice and estimate template with prep, coats, and paint gallons
+- [Carpentry Invoice Template](https://notebill.app/carpentry-invoice-template): Free carpentry invoice and estimate template for finish trim, decks, framing, and custom millwork
+- [Handyman Invoice Template](https://notebill.app/handyman-invoice-template): Free handyman invoice and estimate template for multi-task punch lists, minimum visit fees, and hardware
+- [Lawn Care Invoice Template](https://notebill.app/lawn-care-invoice-template): Free lawn care invoice and seasonal mowing, aeration, and overseeding estimate template
+- [Cleaning Invoice Template](https://notebill.app/cleaning-invoice-template): Free cleaning invoice and estimate template for residential, move-out deep clean, and office janitorial billing
+- [Drywall Invoice Template](https://notebill.app/drywall-invoice-template): Free drywall invoice and estimate template for board hanging, Level 4/5 taping, and water-damage patches
+- [Flooring Invoice Template](https://notebill.app/flooring-invoice-template): Free flooring invoice and estimate template for LVP, hardwood, tile, subfloor leveling, and baseboards
+- [Auto Repair Invoice Template](https://notebill.app/auto-repair-invoice-template): Free auto repair and mechanic invoice template with diagnostic fees, labor hours, parts, and shop supplies
 - [Help](https://notebill.app/help): Help and guidance for using NoteBill
 - [Support](https://notebill.app/support): Support for NoteBill users
 - [Privacy Policy](https://notebill.app/privacy): NoteBill privacy policy
