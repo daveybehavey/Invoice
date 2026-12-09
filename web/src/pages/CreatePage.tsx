@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -35,7 +35,9 @@ import { JobTimerWidget } from "../components/JobTimerWidget";
 import { PhotoProofUploader } from "../components/PhotoProofUploader";
 import { VoiceMicButton } from "../components/VoiceMicButton";
 import {
+  ApiError,
   AuthRequiredError,
+  fetchAccountPlanIfSignedIn,
   createClientPortalLink,
   createPaymentLink,
   editInvoiceWithBillie,
@@ -68,7 +70,9 @@ import {
   syncFinishedInvoiceTotals
 } from "../lib/money";
 import { exportInvoicePdf } from "../lib/pdfExport";
+import { getSaveUsageNotice } from "../lib/saveUsageNotice";
 import type {
+  AccountPlanSummary,
   ActiveDraft,
   FinishedInvoice,
   InvoiceThemeId,
@@ -99,6 +103,26 @@ export function CreatePage() {
   const [rewordingLineId, setRewordingLineId] = useState<string | null>(null);
   const [undoSnapshot, setUndoSnapshot] = useState<ActiveDraft | null>(null);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [saveUsage, setSaveUsage] = useState<{
+    owner: string;
+    basePlan: AccountPlanSummary | null;
+    plan: AccountPlanSummary | null;
+    limitRejected: boolean;
+  } | null>(null);
+  const scopedSaveUsage =
+    saveUsage && saveUsage.owner === session?.userId && saveUsage.basePlan === plan ? saveUsage : null;
+  const saveUsageNotice = session
+    ? getSaveUsageNotice(scopedSaveUsage ? scopedSaveUsage.plan : plan, Boolean(draft.invoiceId), scopedSaveUsage?.limitRejected)
+    : null;
+
+  const refreshSaveUsage = async (limitRejected = false) => {
+    if (!session) return;
+    // Avoid displaying an outdated count while the account response is in flight.
+    const snapshot = { owner: session.userId, basePlan: plan, plan: null, limitRejected };
+    setSaveUsage(snapshot);
+    const updated = await fetchAccountPlanIfSignedIn(session, null);
+    setSaveUsage((current) => current === snapshot ? { ...snapshot, plan: updated } : current);
+  };
   const [sendModalOpen, setSendModalOpen] = useState(false);
   const [portalUrl, setPortalUrl] = useState<string>("");
   const [decisionInputs, setDecisionInputs] = useState<Record<string, string>>({});
@@ -626,10 +650,14 @@ export function CreatePage() {
       }));
       setLastSavedAt(new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
       showToast("Saved to your cloud Jobs library.", "success");
+      if (!draft.invoiceId) void refreshSaveUsage();
       return res.invoice.invoiceId;
     } catch (err) {
       if (err instanceof AuthRequiredError) {
         openAuthModal("Sign in to save to your cloud library.", "/create");
+      } else if (!draft.invoiceId && err instanceof ApiError && err.status === 402) {
+        showToast("Free cloud save limit reached. Your draft is still on this device.", "warning");
+        void refreshSaveUsage(true);
       } else {
         showToast(err instanceof Error ? err.message : "Save failed.", "error");
       }
@@ -772,6 +800,24 @@ export function CreatePage() {
           {formatMoney(totals.total, draft.invoice.currency)})
         </button>
       </div>
+
+      {saveUsageNotice && (
+        <div
+          role="status"
+          data-testid="cloud-save-usage"
+          className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D9E0DC] bg-[#F5F6F2] px-4 py-2 text-sm text-[#101915]"
+        >
+          <p>{saveUsageNotice.message}</p>
+          {saveUsageNotice.atLimit && (
+            <Link
+              to="/pricing"
+              className="inline-flex min-h-[44px] items-center font-semibold text-[#0F5132] underline underline-offset-2"
+            >
+              See Pro options
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* Split-Screen Workbench */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
