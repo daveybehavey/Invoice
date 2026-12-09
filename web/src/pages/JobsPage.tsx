@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../components/AppContext";
 import { AppShell } from "../components/AppShell";
+import { RecurringInvoicesPanel } from "../components/RecurringInvoicesPanel";
 import { VoiceMicButton } from "../components/VoiceMicButton";
 import {
   deleteSavedInvoice,
@@ -40,6 +41,13 @@ import {
   getScratchpadNotes
 } from "../lib/localStore";
 import { formatMoney, roundToCents } from "../lib/money";
+import {
+  getRecurringSchedules,
+  runDueRecurringAutoDrafts,
+  runManualRecurringDraft,
+  saveRecurringSchedules,
+  type RecurringInvoiceSchedule
+} from "../lib/recurringInvoices";
 import type { LocalDraftSnapshot, SavedInvoiceListItem, ScratchpadNote } from "../lib/types";
 
 function getChaseStage(inv: SavedInvoiceListItem, todayIso: string): {
@@ -112,6 +120,9 @@ export function JobsPage() {
   const [scratchInput, setScratchInput] = useState("");
   const [scratchNotes, setScratchNotes] = useState<ScratchpadNote[]>(() => getScratchpadNotes());
   const [localDrafts, setLocalDrafts] = useState<LocalDraftSnapshot[]>(() => getLocalDraftHistory());
+  const [recurringSchedules, setRecurringSchedules] = useState<RecurringInvoiceSchedule[]>(() =>
+    getRecurringSchedules()
+  );
   const [reviewAskInvoice, setReviewAskInvoice] = useState<SavedInvoiceListItem | null>(null);
   const [paymentModalInvoice, setPaymentModalInvoice] = useState<SavedInvoiceListItem | null>(null);
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -139,6 +150,42 @@ export function JobsPage() {
   }, [loadInvoices]);
 
   const todayIso = new Date().toISOString().slice(0, 10);
+
+  useEffect(() => {
+    const result = runDueRecurringAutoDrafts(profile, todayIso);
+    if (
+      result.createdCount === 0 &&
+      result.recoveredCount === 0 &&
+      result.failedCount === 0 &&
+      !result.scheduleSaveFailed
+    ) {
+      return;
+    }
+
+    setRecurringSchedules(result.schedules);
+    setLocalDrafts(result.drafts);
+
+    if (result.createdCount > 0 && result.failedCount === 0 && !result.scheduleSaveFailed) {
+      showToast(
+        `Auto-drafted ${result.createdCount} recurring ${
+          result.createdCount === 1 ? "invoice" : "invoices"
+        } into Local Drafts.`,
+        "success"
+      );
+    } else if (result.createdCount > 0 && (result.failedCount > 0 || result.scheduleSaveFailed)) {
+      showToast(
+        `Auto-drafted ${result.createdCount} recurring ${
+          result.createdCount === 1 ? "invoice" : "invoices"
+        }, but some schedules could not finish saving and stayed due to retry safely.`,
+        "warning"
+      );
+    } else if (result.failedCount > 0 || result.scheduleSaveFailed) {
+      showToast(
+        "Could not save recurring local draft — schedule kept due so it can retry safely.",
+        "warning"
+      );
+    }
+  }, [profile, todayIso, showToast]);
   const isOverdue = (inv: SavedInvoiceListItem) =>
     inv.status === "sent" &&
     (inv.balanceDue ?? inv.total ?? 0) > 0 &&
@@ -528,6 +575,45 @@ export function JobsPage() {
             </div>
           )}
         </section>
+
+        {/* Recurring Invoices (Pro Engine #2) */}
+        <RecurringInvoicesPanel
+          schedules={recurringSchedules}
+          profile={profile}
+          todayIso={todayIso}
+          onChangeSchedules={(next) => {
+            const saved = saveRecurringSchedules(next);
+            if (saved) {
+              setRecurringSchedules(next);
+            } else {
+              setRecurringSchedules(getRecurringSchedules());
+              showToast("Could not save recurring schedule changes to this device.", "warning");
+            }
+          }}
+          onCreateDraftNow={(schedule) => {
+            const res = runManualRecurringDraft(schedule, profile, todayIso);
+            setLocalDrafts(res.drafts);
+            setRecurringSchedules(res.schedules);
+            if (!res.persisted || !res.draft) {
+              showToast(
+                "Could not save recurring local draft — schedule kept due so it can retry safely.",
+                "warning"
+              );
+              return;
+            }
+            if (res.scheduleSaveFailed) {
+              showToast(
+                `Draft saved for ${schedule.customerName}, but the schedule could not advance yet — reopening /jobs will finish safely without duplicating.`,
+                "warning"
+              );
+            } else {
+              showToast(`Draft created for ${schedule.customerName}.`, "success");
+            }
+            updateDraft(res.draft);
+            navigate("/create");
+          }}
+          onToast={showToast}
+        />
 
         {/* Recent Local Drafts (This Device) */}
         {localDrafts.length > 0 && (

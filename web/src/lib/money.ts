@@ -1,4 +1,4 @@
-import type { FinishedInvoice, InvoiceLineItem, PaymentRecord } from "./types";
+import type { FinishedInvoice, InvoiceLineItem, PaymentRecord } from "./types.js";
 
 export interface ComputedTotals {
   subtotal: number;

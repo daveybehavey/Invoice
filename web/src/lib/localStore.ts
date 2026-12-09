@@ -1,4 +1,4 @@
-import { computeDueDate, generateInvoiceNumber, roundToCents, syncFinishedInvoiceTotals } from "./money";
+import { computeDueDate, generateInvoiceNumber, roundToCents, syncFinishedInvoiceTotals } from "./money.js";
 import type {
   ActiveDraft,
   BusinessProfile,
@@ -10,7 +10,7 @@ import type {
   SavedService,
   ScratchpadNote,
   TradeBundle
-} from "./types";
+} from "./types.js";
 
 const KEYS = {
   ACTIVE_DRAFT: "notebill.v3.activeDraft",
@@ -92,6 +92,7 @@ export const DEFAULT_BUSINESS_PROFILE: BusinessProfile = {
 };
 
 function readJson<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return fallback;
@@ -101,11 +102,13 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
-function writeJson<T>(key: string, value: T): void {
+function writeJson<T>(key: string, value: T): boolean {
+  if (typeof window === "undefined") return false;
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Best-effort storage
+    return false;
   }
 }
 
@@ -177,41 +180,133 @@ export function getLocalDraftHistory(): LocalDraftSnapshot[] {
   return Array.isArray(stored) ? stored : [];
 }
 
-export function archiveDraftLocally(draft: ActiveDraft): LocalDraftSnapshot[] {
+export interface PersistLocalDraftResult {
+  persisted: boolean;
+  alreadyPersisted: boolean;
+  snapshotId: string | null;
+  snapshot: LocalDraftSnapshot | null;
+  drafts: LocalDraftSnapshot[];
+}
+
+export function buildLocalDraftId(draft: ActiveDraft, invoiceNumber?: string): string {
+  const occurrenceKey = draft.recurringOccurrenceKey?.trim();
+  if (occurrenceKey) {
+    return `ld_rec_${encodeURIComponent(occurrenceKey)}`;
+  }
+  const dedupeKey = (invoiceNumber || draft.invoice.invoiceNumber || draft.invoiceId || "").trim();
+  return dedupeKey
+    ? `ld_${dedupeKey.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`
+    : `ld_${Date.now().toString(36)}`;
+}
+
+function matchesRecurringOccurrence(
+  item: LocalDraftSnapshot,
+  snapshotId: string,
+  occurrenceKey?: string
+): boolean {
+  if (item.id === snapshotId) return true;
+  if (!occurrenceKey) return false;
+  return (
+    item.recurringOccurrenceKey === occurrenceKey ||
+    item.draft?.recurringOccurrenceKey === occurrenceKey
+  );
+}
+
+export function persistDraftLocally(
+  draft: ActiveDraft,
+  options: { preserveExistingRecurring?: boolean } = {}
+): PersistLocalDraftResult {
+  const preserveExistingRecurring = options.preserveExistingRecurring ?? true;
+  const existing = getLocalDraftHistory();
   const hasLines = draft.invoice.lineItems.some((l) => l.description.trim().length > 0);
   const hasNotes = draft.rawInput.trim().length > 0;
   if (!hasLines && !hasNotes) {
-    return getLocalDraftHistory();
+    return {
+      persisted: false,
+      alreadyPersisted: false,
+      snapshotId: null,
+      snapshot: null,
+      drafts: existing
+    };
   }
 
   const synced = syncFinishedInvoiceTotals(draft.invoice, draft.taxRate);
-  const dedupeKey = (synced.invoiceNumber || draft.invoiceId || "").trim();
-  const id = dedupeKey
-    ? `ld_${dedupeKey.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`
-    : `ld_${Date.now().toString(36)}`;
+  const occurrenceKey = draft.recurringOccurrenceKey?.trim() || undefined;
+  const id = buildLocalDraftId(draft, synced.invoiceNumber);
 
+  if (preserveExistingRecurring && occurrenceKey) {
+    const existingMatch = existing.find((item) =>
+      matchesRecurringOccurrence(item, id, occurrenceKey)
+    );
+    if (existingMatch) {
+      return {
+        persisted: true,
+        alreadyPersisted: true,
+        snapshotId: existingMatch.id,
+        snapshot: existingMatch,
+        drafts: existing
+      };
+    }
+  }
+
+  const savedAt = new Date().toISOString();
   const snapshot: LocalDraftSnapshot = {
     id,
+    ...(occurrenceKey ? { recurringOccurrenceKey: occurrenceKey } : {}),
     invoiceNumber: synced.invoiceNumber || "Draft",
     customerName: synced.customerName?.trim() || "Unnamed Client",
     documentType: synced.documentType,
     currency: synced.currency || "USD",
     total: roundToCents(synced.total ?? 0),
-    savedAt: new Date().toISOString(),
+    savedAt,
     draft: {
       ...draft,
+      ...(occurrenceKey ? { recurringOccurrenceKey: occurrenceKey } : {}),
       invoice: synced,
-      updatedAt: new Date().toISOString()
+      updatedAt: savedAt
     }
   };
 
-  const existing = getLocalDraftHistory();
-  const filtered = existing.filter((item) => item.id !== id);
-  const next = [snapshot, ...filtered]
-    .sort((a, b) => b.savedAt.localeCompare(a.savedAt))
-    .slice(0, 25);
-  writeJson(KEYS.DRAFT_HISTORY, next);
-  return next;
+  const filtered = existing
+    .filter((item) => !matchesRecurringOccurrence(item, id, occurrenceKey))
+    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  const next = [snapshot, ...filtered].slice(0, 25);
+
+  const wrote = writeJson(KEYS.DRAFT_HISTORY, next);
+  if (!wrote) {
+    return {
+      persisted: false,
+      alreadyPersisted: false,
+      snapshotId: null,
+      snapshot: null,
+      drafts: existing
+    };
+  }
+
+  const confirmed = getLocalDraftHistory();
+  const confirmedSnapshot =
+    confirmed.find((item) => matchesRecurringOccurrence(item, id, occurrenceKey)) ?? null;
+  if (!confirmedSnapshot) {
+    return {
+      persisted: false,
+      alreadyPersisted: false,
+      snapshotId: null,
+      snapshot: null,
+      drafts: confirmed
+    };
+  }
+
+  return {
+    persisted: true,
+    alreadyPersisted: false,
+    snapshotId: confirmedSnapshot.id,
+    snapshot: confirmedSnapshot,
+    drafts: confirmed
+  };
+}
+
+export function archiveDraftLocally(draft: ActiveDraft): LocalDraftSnapshot[] {
+  return persistDraftLocally(draft, { preserveExistingRecurring: false }).drafts;
 }
 
 export function deleteLocalDraft(id: string): LocalDraftSnapshot[] {
