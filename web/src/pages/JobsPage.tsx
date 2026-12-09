@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../components/AppContext";
 import { AppShell } from "../components/AppShell";
+import { ProContractorDashboard } from "../components/ProContractorDashboard";
 import { VoiceMicButton } from "../components/VoiceMicButton";
 import {
   deleteSavedInvoice,
@@ -40,6 +41,7 @@ import {
   getScratchpadNotes
 } from "../lib/localStore";
 import { formatMoney, roundToCents } from "../lib/money";
+import { computeProDashboardMetrics } from "../lib/proDashboardMetrics";
 import type { LocalDraftSnapshot, SavedInvoiceListItem, ScratchpadNote } from "../lib/types";
 
 function getChaseStage(inv: SavedInvoiceListItem, todayIso: string): {
@@ -144,25 +146,10 @@ export function JobsPage() {
     (inv.balanceDue ?? inv.total ?? 0) > 0 &&
     Boolean(inv.dueDate && inv.dueDate < todayIso);
 
-  const metrics = useMemo(() => {
-    let unpaid = 0;
-    let overdue = 0;
-    let paidMonth = 0;
-    const monthPrefix = todayIso.slice(0, 7);
-
-    for (const inv of invoices) {
-      if (inv.status === "deleted") continue;
-      const open = inv.balanceDue ?? (inv.status === "paid" ? 0 : inv.total ?? 0);
-      if (inv.status !== "paid" && open > 0) {
-        unpaid += open;
-        if (isOverdue(inv)) overdue += open;
-      }
-      if (inv.status === "paid" && inv.updatedAt.startsWith(monthPrefix)) {
-        paidMonth += inv.total ?? 0;
-      }
-    }
-    return { unpaid, overdue, paidMonth };
-  }, [invoices, todayIso]);
+  const dashboardMetrics = useMemo(
+    () => computeProDashboardMetrics(invoices, todayIso),
+    [invoices, todayIso]
+  );
 
   const unbilledTotalEstimate = useMemo(() => {
     return roundToCents(scratchNotes.reduce((sum, n) => sum + estimateNotesValue(n.text), 0));
@@ -403,27 +390,18 @@ export function JobsPage() {
   return (
     <AppShell mode="workspace">
       <div className="space-y-6">
-        {/* 3-Number Money Strip */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl border border-[#E2E7E3] bg-white p-5 shadow-card">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#6B7A72]">Unpaid Open</div>
-            <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#101915]">
-              {formatMoney(metrics.unpaid, profile.defaultCurrency)}
-            </div>
-          </div>
-          <div className="rounded-2xl border border-[#E2E7E3] bg-white p-5 shadow-card">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#B45309]">Overdue</div>
-            <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#B45309]">
-              {formatMoney(metrics.overdue, profile.defaultCurrency)}
-            </div>
-          </div>
-          <div className="rounded-2xl border border-[#E2E7E3] bg-white p-5 shadow-card">
-            <div className="text-xs font-bold uppercase tracking-wider text-[#0F5132]">Paid This Month</div>
-            <div className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#0F5132]">
-              {formatMoney(metrics.paidMonth, profile.defaultCurrency)}
-            </div>
-          </div>
-        </div>
+        {/* Pro Contractor Dashboard: Money Owed / Paid This Month / Avg Days-to-Paid */}
+        <ProContractorDashboard
+          metrics={dashboardMetrics}
+          currency={profile.defaultCurrency}
+          todayIso={todayIso}
+          isSignedIn={Boolean(session)}
+          onFilterOverdue={() => setFilter("overdue")}
+          onFilterPaid={() => setFilter("paid")}
+          onFilterOpen={() => setFilter("sent")}
+          onNewInvoice={() => navigate("/create")}
+          onSignIn={() => openAuthModal("Sign in to sync your saved invoices.")}
+        />
 
         {/* Unbilled Money Radar */}
         {scratchNotes.length > 0 && (
