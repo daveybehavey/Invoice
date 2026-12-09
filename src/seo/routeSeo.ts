@@ -1,3 +1,5 @@
+import { TRADE_CATALOG_LIST } from "./tradeCatalog.js";
+
 export interface RouteSeoEntry {
   title: string;
   description: string;
@@ -10,6 +12,15 @@ export const DEFAULT_ROUTE_SEO: RouteSeoEntry = {
     "Turn rough job notes, voice memos, or receipts into crisp, itemized invoices and quotes in seconds — with zero silent price assumptions.",
   canonicalPath: "/"
 };
+
+const TRADE_ROUTE_SEO: Array<[string, RouteSeoEntry]> = TRADE_CATALOG_LIST.map((trade) => [
+  trade.path,
+  {
+    title: trade.seoTitle,
+    description: trade.seoDescription,
+    canonicalPath: trade.path
+  }
+]);
 
 export const ROUTE_SEO: Array<[string, RouteSeoEntry]> = [
   ["/", DEFAULT_ROUTE_SEO],
@@ -49,33 +60,7 @@ export const ROUTE_SEO: Array<[string, RouteSeoEntry]> = [
       canonicalPath: "/materials-markup-calculator"
     }
   ],
-  [
-    "/plumber-invoice-template",
-    {
-      title: "Free Plumber Invoice & Estimate Template — NoteBill",
-      description:
-        "Turn plumbing service calls, water heater swaps, and leak repairs into clean itemized PDF invoices and estimates with zero signup.",
-      canonicalPath: "/plumber-invoice-template"
-    }
-  ],
-  [
-    "/electrician-invoice-template",
-    {
-      title: "Free Electrician Invoice & Estimate Template — NoteBill",
-      description:
-        "Generate itemized electrical invoices and panel-upgrade quotes with labor, breakers, wire, and permit fees separated cleanly — free PDF export.",
-      canonicalPath: "/electrician-invoice-template"
-    }
-  ],
-  [
-    "/landscaper-invoice-template",
-    {
-      title: "Free Landscaper Invoice & Estimate Template — NoteBill",
-      description:
-        "Create clear landscaping invoices and seasonal yard quotes with crew hours, mulch/sod materials, and green-waste haul-away — free PDF download.",
-      canonicalPath: "/landscaper-invoice-template"
-    }
-  ],
+  ...TRADE_ROUTE_SEO,
   [
     "/create",
     {
