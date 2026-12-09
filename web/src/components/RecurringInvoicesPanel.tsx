@@ -2,22 +2,20 @@ import { useState, type FormEvent } from "react";
 import { CalendarClock, FilePlus2, Pause, Play, Plus, Repeat, Trash2, X } from "lucide-react";
 import { formatMoney, roundToCents } from "../lib/money";
 import {
-  advanceScheduleAfterDraft,
-  buildDraftFromRecurringSchedule,
   clampCustomIntervalDays,
   formatCadenceLabel,
   isScheduleDue,
   type RecurringCadence,
   type RecurringInvoiceSchedule
 } from "../lib/recurringInvoices";
-import type { ActiveDraft, BusinessProfile } from "../lib/types";
+import type { BusinessProfile } from "../lib/types";
 
 interface RecurringInvoicesPanelProps {
   schedules: RecurringInvoiceSchedule[];
   profile: BusinessProfile;
   todayIso: string;
   onChangeSchedules: (next: RecurringInvoiceSchedule[]) => void;
-  onOpenDraft: (draft: ActiveDraft) => void;
+  onCreateDraftNow: (schedule: RecurringInvoiceSchedule) => void;
   onToast: (message: string, tone?: "success" | "info" | "warning" | "error") => void;
 }
 
@@ -26,7 +24,7 @@ export function RecurringInvoicesPanel({
   profile,
   todayIso,
   onChangeSchedules,
-  onOpenDraft,
+  onCreateDraftNow,
   onToast
 }: RecurringInvoicesPanelProps) {
   const [formOpen, setFormOpen] = useState(false);
@@ -116,13 +114,7 @@ export function RecurringInvoicesPanel({
   };
 
   const handleGenerateNow = (schedule: RecurringInvoiceSchedule) => {
-    const draft = buildDraftFromRecurringSchedule(schedule, profile, todayIso);
-    const next = schedules.map((item) =>
-      item.id === schedule.id ? advanceScheduleAfterDraft(item, todayIso) : item
-    );
-    onChangeSchedules(next);
-    onToast(`Draft created for ${schedule.customerName}.`, "success");
-    onOpenDraft(draft);
+    onCreateDraftNow(schedule);
   };
 
   const handleDelete = (id: string) => {

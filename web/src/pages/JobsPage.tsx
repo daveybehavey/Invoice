@@ -35,7 +35,6 @@ import {
 import { estimateNotesValue, parseRoughNotesInstant } from "../lib/instantParser";
 import {
   addScratchpadNote,
-  archiveDraftLocally,
   deleteLocalDraft,
   deleteScratchpadNote,
   getLocalDraftHistory,
@@ -43,8 +42,9 @@ import {
 } from "../lib/localStore";
 import { formatMoney, roundToCents } from "../lib/money";
 import {
-  collectDueAutoDrafts,
   getRecurringSchedules,
+  runDueRecurringAutoDrafts,
+  runManualRecurringDraft,
   saveRecurringSchedules,
   type RecurringInvoiceSchedule
 } from "../lib/recurringInvoices";
@@ -152,24 +152,37 @@ export function JobsPage() {
   const todayIso = new Date().toISOString().slice(0, 10);
 
   useEffect(() => {
-    const { updatedSchedules, createdDrafts } = collectDueAutoDrafts(
-      getRecurringSchedules(),
-      profile,
-      todayIso
-    );
-    if (createdDrafts.length > 0) {
-      saveRecurringSchedules(updatedSchedules);
-      setRecurringSchedules(updatedSchedules);
-      let latestDrafts = getLocalDraftHistory();
-      for (const draft of createdDrafts) {
-        latestDrafts = archiveDraftLocally(draft);
-      }
-      setLocalDrafts(latestDrafts);
+    const result = runDueRecurringAutoDrafts(profile, todayIso);
+    if (
+      result.createdCount === 0 &&
+      result.recoveredCount === 0 &&
+      result.failedCount === 0 &&
+      !result.scheduleSaveFailed
+    ) {
+      return;
+    }
+
+    setRecurringSchedules(result.schedules);
+    setLocalDrafts(result.drafts);
+
+    if (result.createdCount > 0 && result.failedCount === 0 && !result.scheduleSaveFailed) {
       showToast(
-        `Auto-drafted ${createdDrafts.length} recurring ${
-          createdDrafts.length === 1 ? "invoice" : "invoices"
+        `Auto-drafted ${result.createdCount} recurring ${
+          result.createdCount === 1 ? "invoice" : "invoices"
         } into Local Drafts.`,
         "success"
+      );
+    } else if (result.createdCount > 0 && (result.failedCount > 0 || result.scheduleSaveFailed)) {
+      showToast(
+        `Auto-drafted ${result.createdCount} recurring ${
+          result.createdCount === 1 ? "invoice" : "invoices"
+        }, but some schedules could not finish saving and stayed due to retry safely.`,
+        "warning"
+      );
+    } else if (result.failedCount > 0 || result.scheduleSaveFailed) {
+      showToast(
+        "Could not save recurring local draft — schedule kept due so it can retry safely.",
+        "warning"
       );
     }
   }, [profile, todayIso, showToast]);
@@ -569,11 +582,34 @@ export function JobsPage() {
           profile={profile}
           todayIso={todayIso}
           onChangeSchedules={(next) => {
-            saveRecurringSchedules(next);
-            setRecurringSchedules(next);
+            const saved = saveRecurringSchedules(next);
+            if (saved) {
+              setRecurringSchedules(next);
+            } else {
+              setRecurringSchedules(getRecurringSchedules());
+              showToast("Could not save recurring schedule changes to this device.", "warning");
+            }
           }}
-          onOpenDraft={(draft) => {
-            updateDraft(draft);
+          onCreateDraftNow={(schedule) => {
+            const res = runManualRecurringDraft(schedule, profile, todayIso);
+            setLocalDrafts(res.drafts);
+            setRecurringSchedules(res.schedules);
+            if (!res.persisted || !res.draft) {
+              showToast(
+                "Could not save recurring local draft — schedule kept due so it can retry safely.",
+                "warning"
+              );
+              return;
+            }
+            if (res.scheduleSaveFailed) {
+              showToast(
+                `Draft saved for ${schedule.customerName}, but the schedule could not advance yet — reopening /jobs will finish safely without duplicating.`,
+                "warning"
+              );
+            } else {
+              showToast(`Draft created for ${schedule.customerName}.`, "success");
+            }
+            updateDraft(res.draft);
             navigate("/create");
           }}
           onToast={showToast}

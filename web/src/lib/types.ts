@@ -177,6 +177,7 @@ export interface JobTimerState {
 
 export interface ActiveDraft {
   invoiceId?: string;
+  recurringOccurrenceKey?: string;
   sourceType: "text_input" | "upload";
   rawInput: string;
   customerEmail: string;
@@ -192,6 +193,7 @@ export interface ActiveDraft {
 
 export interface LocalDraftSnapshot {
   id: string;
+  recurringOccurrenceKey?: string;
   invoiceNumber: string;
   customerName: string;
   documentType: InvoiceDocumentType;

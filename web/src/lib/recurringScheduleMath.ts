@@ -13,7 +13,16 @@ export interface RecurringInvoiceSchedule {
   autoDraft: boolean;
   paused: boolean;
   lastGeneratedAt?: string;
+  lastGeneratedOccurrenceKey?: string;
   createdAt: string;
+}
+
+export function buildRecurringOccurrenceKey(
+  schedule: Pick<RecurringInvoiceSchedule, "id" | "nextRunDate">
+): string {
+  const scheduleId = schedule.id.trim();
+  const occurrenceDate = schedule.nextRunDate.slice(0, 10);
+  return `${scheduleId}::${occurrenceDate}`;
 }
 
 function parseIsoDateUtc(iso: string): Date {
@@ -104,8 +113,16 @@ export function advanceScheduleAfterDraft(
   return {
     ...schedule,
     nextRunDate,
-    lastGeneratedAt: new Date().toISOString()
+    lastGeneratedAt: new Date().toISOString(),
+    lastGeneratedOccurrenceKey: buildRecurringOccurrenceKey(schedule)
   };
+}
+
+export function getDueAutoDraftSchedules(
+  schedules: RecurringInvoiceSchedule[],
+  todayIso: string = new Date().toISOString().slice(0, 10)
+): RecurringInvoiceSchedule[] {
+  return schedules.filter((schedule) => schedule.autoDraft && isScheduleDue(schedule, todayIso));
 }
 
 export function selectDueAutoDraftSchedules(
