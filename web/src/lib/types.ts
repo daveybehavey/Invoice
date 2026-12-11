@@ -286,6 +286,35 @@ export interface DeliverySummary {
   lastReminderAt?: string;
 }
 
+export type ReminderTemplateTone = "friendly" | "past_due" | "firm" | "custom";
+
+export interface InvoiceReminderPrefs {
+  enabled: boolean;
+  scheduleDays: number[];
+  templateTone: ReminderTemplateTone;
+  customTemplate: string;
+  updatedAt: string;
+}
+
+export interface InvoiceReminderHistoryItem {
+  claimId: string;
+  purpose: string;
+  recipientEmail: string;
+  status: string;
+  outcomeKind?: string;
+  mode?: string;
+  provider?: string;
+  createdAt: string;
+  updatedAt: string;
+  openedAt?: string;
+}
+
+export interface InvoiceReminderState {
+  prefs: InvoiceReminderPrefs;
+  scheduledDates: Array<{ dayOffset: number; dateIso: string }>;
+  history: InvoiceReminderHistoryItem[];
+}
+
 export interface SavedInvoiceListItem {
   invoiceId: string;
   createdAt: string;

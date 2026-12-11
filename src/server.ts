@@ -79,6 +79,8 @@ import {
   getInvoiceDeliveryStoreSummary,
   getInvoiceDeliverySummary,
   getInvoiceDeliverySummariesByInvoiceIds,
+  getInvoiceReminderHistory,
+  getInvoiceReminderHistoryCountsByInvoiceIds,
   markInvoiceDeliveryOpenedByTrackingToken,
   markInvoiceDeliveryOpened,
   recordInvoiceDeliveryClaimOutcome,
@@ -108,6 +110,12 @@ import {
   runDueInvoiceReminders,
   sendInvoiceReminderById
 } from "./services/invoiceReminderScheduler.js";
+import {
+  computeScheduledReminderDates,
+  getInvoiceReminderPrefs,
+  ReminderTemplateToneSchema,
+  saveInvoiceReminderPrefs
+} from "./services/invoiceReminderPrefsStore.js";
 import {
   exportOcrMetricsSnapshot,
   isOcrMetricsExportConfigured
@@ -1597,15 +1605,26 @@ app.get("/api/invoices", async (_req: Request, res: Response, next: NextFunction
     const includeDeleted = _req.query.includeDeleted === "true";
     const ownerId = getRequestOwnerId(_req);
     const invoices = await savedInvoiceRepository.listSavedInvoiceMetadata(includeDeleted, ownerId);
-    const deliverySummaries = await getInvoiceDeliverySummariesByInvoiceIds({
-      ownerId,
-      invoiceIds: invoices.map((invoice) => invoice.invoiceId)
-    });
+    const invoiceIds = invoices.map((invoice) => invoice.invoiceId);
+    const [deliverySummaries, reminderCounts] = await Promise.all([
+      getInvoiceDeliverySummariesByInvoiceIds({ ownerId, invoiceIds }),
+      getInvoiceReminderHistoryCountsByInvoiceIds({ ownerId, invoiceIds })
+    ]);
     res.json({
-      invoices: invoices.map((invoice) => ({
-        ...invoice,
-        delivery: deliverySummaries[invoice.invoiceId] ?? null
-      }))
+      invoices: invoices.map((invoice) => {
+        const delivery = deliverySummaries[invoice.invoiceId] ?? null;
+        const rSummary = reminderCounts[invoice.invoiceId];
+        return {
+          ...invoice,
+          delivery: delivery
+            ? {
+                ...delivery,
+                reminderCount: rSummary?.reminderCount ?? 0,
+                lastReminderAt: rSummary?.lastReminderAt ?? undefined
+              }
+            : null
+        };
+      })
     });
   } catch (error) {
     next(error);
@@ -2224,15 +2243,80 @@ app.get("/api/invoices/:id/delivery/opened/pixel", async (req: Request, res: Res
   sendTrackingPixelResponse(res);
 });
 
+app.get("/api/invoices/:id/reminders", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const invoiceId = z.string().uuid().parse(req.params.id);
+    const ownerId = getRequestOwnerId(req);
+    const invoice = await savedInvoiceRepository.getSavedInvoiceById(invoiceId, ownerId);
+    const [prefs, history] = await Promise.all([
+      getInvoiceReminderPrefs(ownerId, invoiceId),
+      getInvoiceReminderHistory({ ownerId, invoiceId })
+    ]);
+    const scheduledDates = computeScheduledReminderDates(
+      invoice.invoiceData.finishedInvoice.dueDate,
+      prefs.scheduleDays
+    );
+    res.json({
+      prefs,
+      scheduledDates,
+      history
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.put("/api/invoices/:id/reminders", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const invoiceId = z.string().uuid().parse(req.params.id);
+    const parsedRequest = z
+      .object({
+        enabled: z.boolean(),
+        scheduleDays: z.array(z.number().int().min(1).max(120)).min(1).max(6),
+        templateTone: ReminderTemplateToneSchema.default("custom"),
+        customTemplate: z.string().trim().min(1).max(1500)
+      })
+      .parse(req.body ?? {});
+    const ownerId = getRequestOwnerId(req);
+    const invoice = await savedInvoiceRepository.getSavedInvoiceById(invoiceId, ownerId);
+    const prefs = await saveInvoiceReminderPrefs({
+      ownerId,
+      invoiceId,
+      ...parsedRequest
+    });
+    const scheduledDates = computeScheduledReminderDates(
+      invoice.invoiceData.finishedInvoice.dueDate,
+      prefs.scheduleDays
+    );
+    const history = await getInvoiceReminderHistory({ ownerId, invoiceId });
+    res.json({
+      prefs,
+      scheduledDates,
+      history
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.post("/api/invoices/:id/send-reminder", async (req: Request, res: Response, next: NextFunction) => {
   try {
     const invoiceId = z.string().uuid().parse(req.params.id);
+    const parsedRequest = z
+      .object({
+        customMessage: z.string().trim().max(1500).optional(),
+        expectedMoney: z.object({ balance: z.number().finite().positive(), currency: z.string().length(3) }).optional()
+      })
+      .default({})
+      .parse(req.body ?? {});
     const ownerId = getRequestOwnerId(req);
     const reminder = await sendInvoiceReminderById({
       ownerId,
       invoiceId,
       repository: savedInvoiceRepository,
-      baseUrl: resolvePublicBaseUrl(req)
+      baseUrl: resolvePublicBaseUrl(req),
+      customMessage: parsedRequest.customMessage || undefined,
+      expectedMoney: parsedRequest.expectedMoney
     });
     // Slice 0 (invariant 8): a record_only reminder is not a sent
     // reminder and fires no revenue success signal.

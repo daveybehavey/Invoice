@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { getReminderMoney } from "../lib/reminderMoney.js";
 import { SavedInvoice } from "../models/invoice.js";
 import { SavedInvoiceRepository } from "./savedInvoiceRepository.js";
 import { isDefinitiveProviderRejection, sendInvoiceEmail } from "./invoiceEmailDelivery.js";
@@ -315,7 +316,7 @@ export async function runDueInvoiceReminders(context: ReminderContext): Promise<
 }
 
 export async function sendInvoiceReminderById(
-  context: ReminderContext & { invoiceId: string }
+  context: ReminderContext & { invoiceId: string; customMessage?: string; expectedMoney?: { balance: number; currency: string } }
 ): Promise<{
   invoiceId: string;
   invoiceNumber: string;
@@ -337,6 +338,13 @@ export async function sendInvoiceReminderById(
     })
   ) {
     throw new Error(SEND_BLOCKED_MESSAGE);
+  }
+  const money = getReminderMoney(saved.invoiceData.finishedInvoice);
+  if (money === null || money.balance <= 0) {
+    throw new Error("A verified positive invoice balance and currency are required for a reminder.");
+  }
+  if (context.expectedMoney && (context.expectedMoney.currency !== money.currency || context.expectedMoney.balance !== money.balance)) {
+    throw new Error("Invoice changed since the reminder preview. Reopen the reminder and try again.");
   }
   const timingByInvoice = await getInvoiceReminderTimingByInvoiceIds({
     ownerId: context.ownerId,
@@ -406,7 +414,9 @@ export async function sendInvoiceReminderById(
   // invoice must still be sent, still addressed to the claimed
   // recipient's content, and still at the authorized revision.
   const fresh = await context.repository.getSavedInvoiceById(context.invoiceId, context.ownerId);
-  if (fresh.status !== "sent" || fresh.invoiceData.finishedInvoice.monetaryRevision !== authorizedRevision) {
+  const freshMoney = getReminderMoney(fresh.invoiceData.finishedInvoice);
+  if (fresh.status !== "sent" || fresh.invoiceData.finishedInvoice.monetaryRevision !== authorizedRevision
+      || freshMoney?.currency !== money.currency || freshMoney.balance !== money.balance) {
     await cancelInvoiceDeliveryClaim({
       ownerId: context.ownerId,
       claimId: claim.claimId,
@@ -432,6 +442,7 @@ export async function sendInvoiceReminderById(
       invoiceId: context.invoiceId,
       openTrackingPixelUrl,
       messageType: "reminder",
+      customMessage: context.customMessage,
       idempotencyKey: claim.providerIdempotencyKey
     });
   } catch (error) {

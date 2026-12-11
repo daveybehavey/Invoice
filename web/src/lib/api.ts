@@ -10,7 +10,9 @@ import type {
   AuthPolicy,
   AuthSession,
   FinishedInvoice,
+  InvoiceReminderState,
   OpenDecision,
+  ReminderTemplateTone,
   SavedInvoiceFull,
   SavedInvoiceListItem,
   SavedInvoiceStatus,
@@ -343,8 +345,36 @@ export async function createClientPortalLink(id: string): Promise<{ clientPortal
   });
 }
 
-export async function sendInvoiceReminder(id: string): Promise<{ warning?: string | null; mode: string }> {
-  return apiRequest(`/api/invoices/${encodeURIComponent(id)}/send-reminder`, { method: "POST" });
+export async function fetchInvoiceReminders(id: string): Promise<InvoiceReminderState> {
+  return apiRequest(`/api/invoices/${encodeURIComponent(id)}/reminders`);
+}
+
+export async function saveInvoiceReminders(
+  id: string,
+  input: {
+    enabled: boolean;
+    scheduleDays: number[];
+    templateTone: ReminderTemplateTone;
+    customTemplate: string;
+  }
+): Promise<InvoiceReminderState> {
+  return apiRequest(`/api/invoices/${encodeURIComponent(id)}/reminders`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input)
+  });
+}
+
+export async function sendInvoiceReminder(
+  id: string,
+  customMessage?: string,
+  expectedMoney?: { balance: number; currency: string }
+): Promise<{ warning?: string | null; mode: string }> {
+  return apiRequest(`/api/invoices/${encodeURIComponent(id)}/send-reminder`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ customMessage, expectedMoney })
+  });
 }
 
 export async function fetchPublicPortalInvoice(

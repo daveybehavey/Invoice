@@ -136,6 +136,8 @@ type SendInvoiceEmailInput = {
   invoiceId: string;
   openTrackingPixelUrl: string;
   messageType?: "invoice" | "reminder";
+  /** Optional custom reminder body paragraph supplied by the contractor. */
+  customMessage?: string;
   /**
    * Free-tier viral footer toggle. Hidden for Pro senders; defaults to true
    * when omitted to keep free-tier / legacy callers safe.
@@ -636,8 +638,10 @@ function buildInvoiceEmailText(input: SendInvoiceEmailInput): string {
     .slice(0, 8)
     .map((lineItem) => `- ${lineItem.description}: ${formatCurrency(lineItem.amount, invoice.currency)}`)
     .join("\n");
-  const introLine =
-    input.messageType === "reminder"
+  const customMessage = toOptionalTrimmedString(input.customMessage);
+  const introLine = customMessage
+    ? customMessage
+    : input.messageType === "reminder"
       ? `This is a reminder for invoice${invoiceNumber ? ` (${invoiceNumber})` : ""}${issueDate ? ` dated ${issueDate}` : ""}.`
       : `Here is your invoice${invoiceNumber ? ` (${invoiceNumber})` : ""}${issueDate ? ` dated ${issueDate}` : ""}.`;
   const showViralFooter = input.poweredByVisible !== false;
@@ -678,8 +682,10 @@ function buildInvoiceEmailHtml(input: SendInvoiceEmailInput): string {
     })
     .join("");
 
-  const introLine =
-    input.messageType === "reminder"
+  const customMessage = toOptionalTrimmedString(input.customMessage);
+  const introLine = customMessage
+    ? escapeHtml(customMessage)
+    : input.messageType === "reminder"
       ? `Hi ${customerName}, this is a reminder for your invoice.`
       : `Hi ${customerName}, here is your invoice.`;
   const paymentBlock = paymentLink
