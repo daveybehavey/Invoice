@@ -130,14 +130,41 @@ test("GET/PUT /api/invoices/:id/reminders persists schedule & template and POST 
     assert.equal(putRem.body.scheduledDates.length, 4);
 
     const customMsg = "Hello Sarah Chen, friendly nudge on INV-3001.";
+    // Seed a legacy row AFTER the initial delivery so a genuine recipient and
+    // released claim exist. A blocked reminder must never reach the provider.
+    const storePath = process.env.INVOICE_STORE_FILE!;
+    const originalCollection = fs.readFileSync(storePath, "utf8");
+    try {
+      for (const missing of [["balanceDue", "total"], ["currency"]]) {
+        const collection = JSON.parse(originalCollection);
+        const record = collection.invoices.find((item: { invoiceId: string }) => item.invoiceId === invoiceId);
+        for (const field of missing) delete record.invoiceData.finishedInvoice[field];
+        fs.writeFileSync(storePath, JSON.stringify(collection));
+        const rejected = await request(app).post(`/api/invoices/${invoiceId}/send-reminder`)
+          .set(ownerHeader).send({ customMessage: customMsg });
+        assert.equal(rejected.status, 400);
+        assert.match(rejected.body.error, /verified positive invoice balance and currency/);
+        assert.equal(sentBodies.length, 1);
+      }
+    } finally {
+      fs.writeFileSync(storePath, originalCollection);
+    }
+    for (const expectedMoney of [{ currency: "CAD", balance: 500 }, { currency: "USD", balance: 300 }]) {
+      const stale = await request(app).post(`/api/invoices/${invoiceId}/send-reminder`)
+        .set(ownerHeader).send({ customMessage: customMsg, expectedMoney });
+      assert.equal(stale.status, 400);
+      assert.match(stale.body.error, /changed since the reminder preview/);
+      assert.equal(sentBodies.length, 1);
+    }
     const remindNow = await request(app)
       .post(`/api/invoices/${invoiceId}/send-reminder`)
       .set(ownerHeader)
-      .send({ customMessage: customMsg });
+      .send({ customMessage: customMsg, expectedMoney: { currency: "USD", balance: 500 } });
     assert.equal(remindNow.status, 200);
     assert.equal(sentBodies.length, 2);
     assert.ok((sentBodies[1].text ?? "").includes(customMsg));
     assert.ok((sentBodies[1].html ?? "").includes(customMsg));
+    assert.match(sentBodies[1].text ?? "", /\$500\.00/);
 
     const afterRem = await request(app).get(`/api/invoices/${invoiceId}/reminders`).set(ownerHeader);
     assert.equal(afterRem.status, 200);

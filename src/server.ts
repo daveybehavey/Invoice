@@ -2304,7 +2304,8 @@ app.post("/api/invoices/:id/send-reminder", async (req: Request, res: Response, 
     const invoiceId = z.string().uuid().parse(req.params.id);
     const parsedRequest = z
       .object({
-        customMessage: z.string().trim().max(1500).optional()
+        customMessage: z.string().trim().max(1500).optional(),
+        expectedMoney: z.object({ balance: z.number().finite().positive(), currency: z.string().length(3) }).optional()
       })
       .default({})
       .parse(req.body ?? {});
@@ -2314,7 +2315,8 @@ app.post("/api/invoices/:id/send-reminder", async (req: Request, res: Response, 
       invoiceId,
       repository: savedInvoiceRepository,
       baseUrl: resolvePublicBaseUrl(req),
-      customMessage: parsedRequest.customMessage || undefined
+      customMessage: parsedRequest.customMessage || undefined,
+      expectedMoney: parsedRequest.expectedMoney
     });
     // Slice 0 (invariant 8): a record_only reminder is not a sent
     // reminder and fires no revenue success signal.

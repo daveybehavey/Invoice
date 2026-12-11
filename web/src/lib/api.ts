@@ -367,12 +367,13 @@ export async function saveInvoiceReminders(
 
 export async function sendInvoiceReminder(
   id: string,
-  customMessage?: string
+  customMessage?: string,
+  expectedMoney?: { balance: number; currency: string }
 ): Promise<{ warning?: string | null; mode: string }> {
   return apiRequest(`/api/invoices/${encodeURIComponent(id)}/send-reminder`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(customMessage ? { customMessage } : {})
+    body: JSON.stringify({ customMessage, expectedMoney })
   });
 }
 

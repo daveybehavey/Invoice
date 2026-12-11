@@ -424,7 +424,13 @@ export const SavedInvoiceSchema = z.object({
   previousStatus: SavedInvoiceStatusSchema.optional(),
   deletedAt: OptionalString,
   sourceType: SavedInvoiceSourceTypeSchema,
-  invoiceData: SavedInvoiceDataSchema
+  // Reading a legacy stored row cannot establish its currency. Keep the
+  // unknown value across file rewrites instead of applying new-draft USD.
+  invoiceData: SavedInvoiceDataSchema.extend({
+    finishedInvoice: FinishedInvoiceSchema.extend({
+      currency: z.string().trim().nullish().transform((value) => value ?? "")
+    })
+  })
 });
 
 export const SaveInvoiceRequestSchema = z.object({

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, CalendarClock, CheckCircle2, Clock3, Eye, Loader2, Send, X } from "lucide-react";
-import { fetchInvoiceReminders, saveInvoiceReminders, sendInvoiceReminder } from "../lib/api";
+import { fetchInvoiceReminders, getSavedInvoiceById, saveInvoiceReminders, sendInvoiceReminder } from "../lib/api";
 import { formatMoney } from "../lib/money";
+import { getReminderMoney } from "../../../src/lib/reminderMoney";
 import type {
+  FinishedInvoice,
   InvoiceReminderHistoryItem,
   ReminderTemplateTone,
   SavedInvoiceListItem
@@ -25,10 +27,9 @@ const TEMPLATE_PRESETS: Record<Exclude<ReminderTemplateTone, "custom">, { label:
   }
 };
 
-function renderPreview(template: string, inv: SavedInvoiceListItem, currency: string): string {
+function renderPreview(template: string, inv: SavedInvoiceListItem, amountDue: string): string {
   const clientName = inv.customerName?.trim() || "there";
   const invoiceNumber = inv.invoiceNumber?.trim() || "your invoice";
-  const amountDue = formatMoney(inv.balanceDue ?? inv.total ?? 0, currency);
   const dueDate = inv.dueDate?.trim() || "soon";
   return template
     .replace(/\{\{\s*clientName\s*\}\}/gi, () => clientName)
@@ -56,18 +57,18 @@ function formatOutcomeBadge(item: InvoiceReminderHistoryItem): { label: string; 
 
 export function PaymentReminderDrawer({
   invoice,
-  currency,
   onClose,
   onReminderSent,
   showToast
 }: {
   invoice: SavedInvoiceListItem;
-  currency: string;
   onClose: () => void;
   onReminderSent: () => void;
   showToast: (msg: string, tone?: "success" | "info" | "warning" | "error") => void;
 }) {
   const [loading, setLoading] = useState(true);
+  const [finished, setFinished] = useState<FinishedInvoice | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
   const [enabled, setEnabled] = useState(true);
@@ -79,8 +80,15 @@ export function PaymentReminderDrawer({
 
   const loadState = async () => {
     setLoading(true);
+    setLoadError(false);
+    setFinished(null);
     try {
-      const data = await fetchInvoiceReminders(invoice.invoiceId);
+      const [data, saved] = await Promise.all([
+        fetchInvoiceReminders(invoice.invoiceId),
+        getSavedInvoiceById(invoice.invoiceId)
+      ]);
+      if (saved.invoiceId !== invoice.invoiceId) throw new Error("Invoice details could not be verified.");
+      setFinished(saved.invoiceData.finishedInvoice);
       setEnabled(data.prefs.enabled);
       setScheduleDays(data.prefs.scheduleDays);
       setTemplateTone(data.prefs.templateTone);
@@ -88,6 +96,7 @@ export function PaymentReminderDrawer({
       setScheduledDates(data.scheduledDates);
       setHistory(data.history);
     } catch (err) {
+      setLoadError(true);
       showToast(err instanceof Error ? err.message : "Could not load reminder settings.", "error");
     } finally {
       setLoading(false);
@@ -98,10 +107,11 @@ export function PaymentReminderDrawer({
     void loadState();
   }, [invoice.invoiceId]);
 
-  const previewText = useMemo(
-    () => renderPreview(customTemplate, invoice, currency),
-    [customTemplate, invoice, currency]
-  );
+  const money = getReminderMoney(finished);
+  const formattedBalance = money && formatMoney(money.balance, money.currency);
+  const previewText = formattedBalance === null ? "" : renderPreview(customTemplate, invoice, formattedBalance);
+  const canSend = !loading && !loadError && !sending && !saving && invoice.status === "sent"
+    && money !== null && money.balance > 0 && previewText.length > 0;
 
   const toggleDay = (day: number) => {
     setScheduleDays((prev) => {
@@ -132,6 +142,7 @@ export function PaymentReminderDrawer({
   };
 
   const handleRemindNow = async () => {
+    if (!canSend || !money) return;
     setSending(true);
     try {
       await saveInvoiceReminders(invoice.invoiceId, {
@@ -140,7 +151,7 @@ export function PaymentReminderDrawer({
         templateTone,
         customTemplate
       });
-      const res = await sendInvoiceReminder(invoice.invoiceId, previewText);
+      const res = await sendInvoiceReminder(invoice.invoiceId, previewText, money);
       showToast(res.warning || "Payment reminder sent!", res.warning ? "warning" : "success");
       await loadState();
       onReminderSent();
@@ -177,7 +188,7 @@ export function PaymentReminderDrawer({
         <p className="mt-1 text-xs text-[#47554E]">
           Open balance{" "}
           <span className="font-mono font-bold text-[#0F5132]">
-            {formatMoney(invoice.balanceDue ?? invoice.total ?? 0, currency)}
+            {loading ? "Loading…" : formattedBalance ?? "Balance unavailable"}
           </span>
           {invoice.dueDate ? ` · Due ${invoice.dueDate}` : ""}
           {invoice.delivery?.recipientEmail ? ` · To ${invoice.delivery.recipientEmail}` : ""}
@@ -187,6 +198,8 @@ export function PaymentReminderDrawer({
           <div className="flex justify-center py-10">
             <Loader2 className="h-6 w-6 animate-spin text-[#0F5132]" />
           </div>
+        ) : loadError ? (
+          <p className="mt-5 text-sm" role="alert">Reminder settings unavailable. Close and reopen to retry.</p>
         ) : (
           <div className="mt-5 space-y-5">
             {/* Schedule Controls */}
@@ -297,7 +310,7 @@ export function PaymentReminderDrawer({
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#6B7A72]">
                   Message Preview
                 </div>
-                <p className="mt-1 text-xs leading-relaxed text-[#101915]">{previewText}</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#101915]">{formattedBalance === null ? "Verify the saved invoice balance and currency before sending a reminder." : previewText}</p>
               </div>
             </div>
 
@@ -315,7 +328,7 @@ export function PaymentReminderDrawer({
               <button
                 type="button"
                 onClick={() => void handleRemindNow()}
-                disabled={sending || invoice.status !== "sent"}
+                disabled={!canSend}
                 title={invoice.status !== "sent" ? "Send the invoice first before sending a payment reminder." : ""}
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0F5132] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#146C43] disabled:opacity-60"
               >

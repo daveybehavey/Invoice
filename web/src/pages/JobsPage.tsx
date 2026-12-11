@@ -1069,8 +1069,8 @@ export function JobsPage() {
       )}
       {reminderModalInvoice && (
         <PaymentReminderDrawer
+          key={reminderModalInvoice.invoiceId}
           invoice={reminderModalInvoice}
-          currency={profile.defaultCurrency}
           onClose={() => setReminderModalInvoice(null)}
           onReminderSent={() => void loadInvoices()}
           showToast={showToast}
