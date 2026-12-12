@@ -156,6 +156,18 @@ export async function getInvoiceReminderPrefs(ownerId: string, invoiceId: string
   return store.entries[key] ?? buildDefaultInvoiceReminderPrefs();
 }
 
+/** Return only explicitly saved settings, preserving legacy scheduling for other invoices. */
+export async function getSavedReminderPrefsByInvoiceIds(ownerId: string, invoiceIds: string[]) {
+  const prefs = new Map<string, InvoiceReminderPrefs>();
+  if (!invoiceIds.length) return prefs;
+  const store = await readStore();
+  for (const invoiceId of invoiceIds) {
+    const entry = store.entries[buildEntryKey(ownerId, invoiceId)];
+    if (entry) prefs.set(invoiceId, entry);
+  }
+  return prefs;
+}
+
 export async function saveInvoiceReminderPrefs(input: {
   ownerId: string;
   invoiceId: string;

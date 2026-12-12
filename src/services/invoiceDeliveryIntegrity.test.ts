@@ -38,6 +38,7 @@ process.env.INVOICE_STORE_BACKEND = "file";
 process.env.INVOICE_STORE_FILE = path.join(os.tmpdir(), `invoice-slice0-${randomUUID()}.json`);
 const deliveryStoreFile = path.join(os.tmpdir(), `invoice-slice0-delivery-${randomUUID()}.json`);
 process.env.INVOICE_DELIVERY_STORE_FILE = deliveryStoreFile;
+process.env.INVOICE_REMINDER_PREFS_STORE_FILE = path.join(os.tmpdir(), `invoice-slice0-prefs-${randomUUID()}.json`);
 process.env.INVOICE_STORE_REQUIRE_POSTGRES = "false";
 delete process.env.INVOICE_EMAIL_PROVIDER;
 delete process.env.RESEND_API_KEY;
@@ -48,10 +49,112 @@ const { SavedInvoiceDataSchema } = await import("../models/invoice.js");
 const deliveryStore = await import("./invoiceDeliveryStore.js");
 const { decideInvoiceStatusTransition } = await import("./invoiceDeliveryPolicy.js");
 const scheduler = await import("./invoiceReminderScheduler.js");
+const { saveInvoiceReminderPrefs } = await import("./invoiceReminderPrefsStore.js");
 const { sendInvoiceEmail } = await import("./invoiceEmailDelivery.js");
 
 const repository = createSavedInvoiceRepository({ backend: "file" });
 const BASE_URL = "https://app.notebill.test";
+
+async function setupReminderPrefsCase(enabled: boolean, dueDate: string | null = "2026-04-02") {
+  const ownerId = randomUUID();
+  const invoice = await repository.saveInvoiceDocument({
+    ownerId, sourceType: "text_input",
+    invoiceData: invoiceData(75, { dueDate: dueDate ?? undefined, currency: "EUR" })
+  });
+  const invoiceId = invoice.invoiceId;
+  await repository.updateSavedInvoiceStatus(invoiceId, "sent", ownerId);
+  await deliveryStore.appendInvoiceDeliveryEvent({
+    ownerId, invoiceId, eventId: randomUUID(), attemptId: randomUUID(), kind: "send_recorded", mode: "provider",
+    provider: "resend", outcome: "accepted", recipientEmail: "fixture@example.test",
+    occurredAt: "2026-04-01T12:00:00.000Z"
+  });
+  const prefs = { ownerId, invoiceId, enabled, scheduleDays: [3, 7],
+    templateTone: "custom" as const, customTemplate: "Hello {{clientName}}, {{invoiceNumber}} owes {{amountDue}} by {{dueDate}}." };
+  await saveInvoiceReminderPrefs(prefs);
+  return { ownerId, invoiceId, prefs };
+}
+
+test("saved reminder preferences pause automatic selection and bound the eligible overdue dates", async () => {
+  const { ownerId, invoiceId, prefs } = await setupReminderPrefsCase(false);
+  const listAt = async (date: string) => (await scheduler.listDueInvoiceReminderCandidates({
+    ownerId, repository, now: new Date(date)
+  })).due;
+  assert.equal((await listAt("2026-04-10")).length, 0);
+  await saveInvoiceReminderPrefs({ ...prefs, enabled: true });
+  assert.equal((await listAt("2026-04-04")).length, 0);
+  assert.equal((await listAt("2026-04-05"))[0]?.nextReminderAt, "2026-04-05T00:00:00.000Z");
+  await deliveryStore.appendInvoiceDeliveryEvent({
+    ownerId, invoiceId, eventId: randomUUID(), attemptId: randomUUID(), kind: "send_recorded", mode: "provider",
+    provider: "resend", outcome: "accepted", recipientEmail: "fixture@example.test",
+    occurredAt: "2026-04-06T12:00:00.000Z"
+  });
+  assert.equal((await listAt("2026-04-08")).length, 0);
+  assert.equal((await listAt("2026-04-09"))[0]?.nextReminderAt, "2026-04-09T00:00:00.000Z");
+  await deliveryStore.appendInvoiceDeliveryEvent({
+    ownerId, invoiceId, eventId: randomUUID(), attemptId: randomUUID(), kind: "send_recorded", mode: "provider",
+    provider: "resend", outcome: "accepted", recipientEmail: "fixture@example.test",
+    occurredAt: "2026-04-10T12:00:00.000Z"
+  });
+  assert.equal((await listAt("2026-06-01")).length, 0);
+});
+
+test("a reminder paused between automatic selection and dispatch releases its reservation", async () => {
+  const { ownerId, invoiceId, prefs } = await setupReminderPrefsCase(true);
+  const now = new Date("2026-04-05");
+  const [candidate] = (await scheduler.listDueInvoiceReminderCandidates({ ownerId, repository, now })).due;
+  assert.ok(candidate);
+  await saveInvoiceReminderPrefs({ ...prefs, enabled: false });
+  await assert.rejects(scheduler.sendInvoiceReminderById({
+    ownerId, invoiceId, repository, baseUrl: BASE_URL, now, automaticDueAt: candidate.nextReminderAt
+  }), /schedule changed/);
+  const history = await deliveryStore.getInvoiceReminderHistory({ ownerId, invoiceId });
+  assert.equal(history.length, 1);
+  assert.equal(history[0].status, "cancelled");
+  assert.equal(history[0].outcomeKind, undefined);
+});
+
+test("enabled saved preferences without a due date retain global follow-up timing", async () => {
+  const { ownerId } = await setupReminderPrefsCase(true, null);
+  const listAt = async (date: string) => (await scheduler.listDueInvoiceReminderCandidates({
+    ownerId, repository, now: new Date(date), settings: { dueAfterDays: 14 }
+  })).due;
+  assert.equal((await listAt("2026-04-14")).length, 0);
+  assert.equal((await listAt("2026-04-16"))[0]?.nextReminderAt, "2026-04-15T12:00:00.000Z");
+});
+
+test("manual reminders while paused use the saved template and allow an explicit message override", async (t) => {
+  const previous = { provider: process.env.INVOICE_EMAIL_PROVIDER, key: process.env.RESEND_API_KEY,
+    from: process.env.INVOICE_FROM_EMAIL };
+  t.after(() => {
+    for (const [key, value] of Object.entries({ INVOICE_EMAIL_PROVIDER: previous.provider,
+      RESEND_API_KEY: previous.key, INVOICE_FROM_EMAIL: previous.from })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  });
+  process.env.INVOICE_EMAIL_PROVIDER = "resend";
+  process.env.RESEND_API_KEY = "local-fixture";
+  process.env.INVOICE_FROM_EMAIL = "owner@example.test";
+  const messages: string[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    messages.push(JSON.parse(String(init.body)).text);
+    return Response.json({ id: randomUUID() });
+  });
+  for (const override of [undefined, "One-time override"]) {
+    const { ownerId, invoiceId } = await setupReminderPrefsCase(false);
+    await scheduler.sendInvoiceReminderById({ ownerId, invoiceId, repository, baseUrl: BASE_URL, customMessage: override });
+  }
+  assert.equal(messages.length, 2);
+  assert.match(messages[0], /Hello Slice Zero Client, INV-SLICE0-1 owes €75\.00 by 2026-04-02\./);
+  assert.match(messages[1], /One-time override/);
+  assert.doesNotMatch(messages[1], /Hello Slice Zero Client/);
+
+  const { ownerId } = await setupReminderPrefsCase(true);
+  const run = await scheduler.runDueInvoiceReminders({
+    ownerId, repository, now: new Date("2026-04-05"), baseUrl: BASE_URL
+  });
+  assert.equal(run.sentCount, 1);
+  assert.match(messages[2], /Hello Slice Zero Client, INV-SLICE0-1 owes €75\.00/);
+});
 
 function invoiceData(total: number, extras: Record<string, unknown> = {}) {
   return SavedInvoiceDataSchema.parse({
