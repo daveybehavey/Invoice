@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { getReminderMoney } from "../lib/reminderMoney.js";
+import { computeScheduledReminderDates, getSavedReminderPrefsByInvoiceIds, renderReminderTemplate, type InvoiceReminderPrefs } from "./invoiceReminderPrefsStore.js";
 import { SavedInvoice } from "../models/invoice.js";
 import { SavedInvoiceRepository } from "./savedInvoiceRepository.js";
 import { isDefinitiveProviderRejection, sendInvoiceEmail } from "./invoiceEmailDelivery.js";
 import {
   DeliverySummary,
+  type InvoiceReminderAnchor,
+  type InvoiceReminderTimingProjection,
   beginInvoiceDeliveryDispatch,
   cancelInvoiceDeliveryClaim,
   countInvoiceDeliveryClaims,
@@ -135,9 +138,10 @@ export async function listDueInvoiceReminderCandidates(
   // only legacy/record_only becomes eligible solely through the §E
   // owner-confirmation anchor. An unresolved (in-flight or UNKNOWN)
   // send suppresses automatic reminders entirely.
-  const [timingByInvoice, anchorsByInvoice] = await Promise.all([
+  const [timingByInvoice, anchorsByInvoice, prefsByInvoice] = await Promise.all([
     getInvoiceReminderTimingByInvoiceIds({ ownerId: context.ownerId, invoiceIds }),
-    getInvoiceReminderAnchorsByInvoiceIds({ ownerId: context.ownerId, invoiceIds })
+    getInvoiceReminderAnchorsByInvoiceIds({ ownerId: context.ownerId, invoiceIds }),
+    getSavedReminderPrefsByInvoiceIds(context.ownerId, invoiceIds)
   ]);
   const due = sentInvoices
     .map((invoice) => {
@@ -152,44 +156,13 @@ export async function listDueInvoiceReminderCandidates(
       if (!recipientEmail) {
         return null;
       }
-      if (!timingProjection.hasVerifiedHistory) {
-        const anchor = anchorsByInvoice[invoice.invoiceId];
-        if (!anchor) {
-          return null;
-        }
-        const nextReminderAtMs = Date.parse(anchor.nextDueAt);
-        if (!Number.isFinite(nextReminderAtMs) || nowMs < nextReminderAtMs) {
-          return null;
-        }
-        const candidate: ReminderCandidate = {
-          invoiceId: invoice.invoiceId,
-          invoiceNumber: invoice.invoiceNumber ?? "Draft invoice",
-          recipientEmail,
-          lastSentAt: anchor.activatedAt,
-          sendCount: timingProjection.providerSendCount,
-          nextReminderAt: anchor.nextDueAt,
-          reason: "owner_confirmed"
-        };
-        const dueDate = normalizeInvoiceDueDate(invoice.dueDate);
-        if (dueDate) {
-          candidate.dueDate = dueDate;
-        }
-        return candidate;
-      }
+      const anchor = anchorsByInvoice[invoice.invoiceId];
+      const timing = nextAutomaticReminder(invoice.dueDate, timingProjection, anchor,
+        prefsByInvoice.get(invoice.invoiceId), settings);
+      if (!timing) return null;
+      const lastSentAt = timingProjection.lastProviderAcceptedAt ?? anchor?.activatedAt;
+      if (!lastSentAt) return null;
       const sendCount = timingProjection.providerSendCount;
-      const lastSentAt = timingProjection.lastProviderAcceptedAt;
-      if (!lastSentAt) {
-        return null;
-      }
-      const timing = resolveInvoiceReminderTiming({
-        dueDate: invoice.dueDate,
-        lastSentAt,
-        sendCount,
-        settings
-      });
-      if (!timing) {
-        return null;
-      }
       if (nowMs < timing.nextReminderAtMs) {
         return null;
       }
@@ -229,6 +202,41 @@ function getInvoiceOpenBalance(invoice: { balanceDue?: number | null; total?: nu
     return 0;
   }
   return Math.max(amount, 0);
+}
+
+function nextAutomaticReminder(
+  rawDueDate: string | null | undefined,
+  history: InvoiceReminderTimingProjection,
+  anchor: InvoiceReminderAnchor | undefined,
+  prefs: InvoiceReminderPrefs | undefined,
+  settings: InvoiceReminderSettings
+): ReminderTiming | null {
+  if (prefs?.enabled === false) return null;
+  const dueDate = normalizeInvoiceDueDate(rawDueDate);
+  const acceptedAt = history.lastProviderAcceptedAt;
+  if (!acceptedAt && !anchor) return null;
+
+  if (prefs && dueDate) {
+    // An overdue run covers all offsets up to the actual provider send.
+    // Once the final offset passes, a later run must not start a new cycle.
+    const lastSendMs = acceptedAt ? Date.parse(acceptedAt) : -Infinity;
+    const slot = computeScheduledReminderDates(dueDate, prefs.scheduleDays)
+      .find(({ dateIso }) => Date.parse(dateIso) > lastSendMs);
+    if (!slot) return null;
+    const earliest = !acceptedAt && anchor ? Date.parse(anchor.nextDueAt) : -Infinity;
+    const nextReminderAtMs = Math.max(Date.parse(slot.dateIso), earliest);
+    if (!Number.isFinite(nextReminderAtMs)) return null;
+    return { dueDate, nextReminderAtMs, nextReminderAt: new Date(nextReminderAtMs).toISOString(),
+      reason: acceptedAt ? "past_due" : "owner_confirmed" };
+  }
+  if (acceptedAt) return resolveInvoiceReminderTiming({
+    dueDate, lastSentAt: acceptedAt, sendCount: history.providerSendCount, settings
+  });
+  if (!anchor) return null;
+  const nextReminderAtMs = Date.parse(anchor.nextDueAt);
+  return Number.isFinite(nextReminderAtMs)
+    ? { dueDate, nextReminderAtMs, nextReminderAt: anchor.nextDueAt, reason: "owner_confirmed" }
+    : null;
 }
 
 export function resolveInvoiceReminderTiming(input: {
@@ -280,7 +288,8 @@ export async function runDueInvoiceReminders(context: ReminderContext): Promise<
     try {
       const reminder = await sendInvoiceReminderById({
         ...context,
-        invoiceId: candidate.invoiceId
+        invoiceId: candidate.invoiceId,
+        automaticDueAt: candidate.nextReminderAt
       });
       // Slice 0 (invariant 8): only a verified provider outcome counts
       // as a sent reminder. record_only attempts are reported with
@@ -316,7 +325,7 @@ export async function runDueInvoiceReminders(context: ReminderContext): Promise<
 }
 
 export async function sendInvoiceReminderById(
-  context: ReminderContext & { invoiceId: string; customMessage?: string; expectedMoney?: { balance: number; currency: string } }
+  context: ReminderContext & { invoiceId: string; automaticDueAt?: string; customMessage?: string; expectedMoney?: { balance: number; currency: string } }
 ): Promise<{
   invoiceId: string;
   invoiceNumber: string;
@@ -426,6 +435,37 @@ export async function sendInvoiceReminderById(
     throw new Error("Invoice changed before the reminder could be sent. Retry the reminder run.");
   }
 
+  // A candidate can predate a pause, a reschedule, or another completed send.
+  // A pre-dispatch read failure must release the reservation, too.
+  let customMessage = context.customMessage;
+  try {
+    const ids = { ownerId: context.ownerId, invoiceIds: [context.invoiceId] };
+    const prefs = (await getSavedReminderPrefsByInvoiceIds(ids.ownerId, ids.invoiceIds)).get(context.invoiceId);
+    const document = fresh.invoiceData.finishedInvoice;
+    if (context.automaticDueAt) {
+      const [histories, anchors] = await Promise.all([
+        getInvoiceReminderTimingByInvoiceIds(ids), getInvoiceReminderAnchorsByInvoiceIds(ids)
+      ]);
+      const next = nextAutomaticReminder(document.dueDate, histories[context.invoiceId], anchors[context.invoiceId],
+        prefs, resolveInvoiceReminderSettings(context.settings));
+      if (!next || next.nextReminderAt !== context.automaticDueAt || next.nextReminderAtMs > (context.now ?? new Date()).getTime()) {
+        throw new Error("The invoice reminder schedule changed before dispatch.");
+      }
+    }
+    if (customMessage === undefined && prefs) {
+      customMessage = renderReminderTemplate(prefs.customTemplate, {
+        clientName: document.customerName, invoiceNumber: document.invoiceNumber, dueDate: document.dueDate,
+        amountDue: new Intl.NumberFormat("en-US", {
+          style: "currency", currency: freshMoney.currency, minimumFractionDigits: 2, maximumFractionDigits: 2
+        }).format(freshMoney.balance)
+      });
+    }
+  } catch (error) {
+    await cancelInvoiceDeliveryClaim({ ownerId: context.ownerId, claimId: claim.claimId,
+      generation: claim.generation, reason: "stale_authorization" });
+    throw error;
+  }
+
   const trackingToken = randomUUID();
   await beginInvoiceDeliveryDispatch({
     ownerId: context.ownerId,
@@ -442,7 +482,7 @@ export async function sendInvoiceReminderById(
       invoiceId: context.invoiceId,
       openTrackingPixelUrl,
       messageType: "reminder",
-      customMessage: context.customMessage,
+      customMessage,
       idempotencyKey: claim.providerIdempotencyKey
     });
   } catch (error) {
