@@ -84,6 +84,12 @@ export async function exportInvoicePdf(input: {
     }
 
     const blob = await res.blob();
+    // A successful HTTP response can still contain an HTML error page.
+    if (await blob.slice(0, 5).text() !== "%PDF-") {
+      window.print();
+      return { method: "print" };
+    }
+
     const url = URL.createObjectURL(blob);
     const filename = `${input.invoice.documentType === "estimate" ? "estimate" : "invoice"}-${
       input.invoice.invoiceNumber || "draft"
