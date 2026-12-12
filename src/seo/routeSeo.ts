@@ -1,4 +1,4 @@
-import { TRADE_CATALOG_LIST } from "./tradeCatalog.js";
+import { TRADE_CATALOG_LIST, TRADE_PAGE_CONFIGS } from "./tradeCatalog.js";
 
 export interface RouteSeoEntry {
   title: string;
@@ -213,5 +213,20 @@ export function injectRouteSeoHtml(html: string, pathname: string): string {
     `<meta name="twitter:description" content="${escapedAttrDesc}" />`
   );
 
+  const plumber = TRADE_PAGE_CONFIGS.plumber;
+  if (seo.canonicalPath === plumber.path) {
+    const faq = plumber.faqs.map(({ q, a }) =>
+      `<dt><strong>${escapeHtmlText(q)}</strong></dt><dd>${escapeHtmlText(a)}</dd>`
+    ).join("\n");
+    // React replaces these contents when the interactive template mounts.
+    const initialContent = `<main class="mx-auto max-w-3xl px-4 py-10">
+      <h1>${escapeHtmlText(plumber.h1)}</h1>
+      <p>${escapeHtmlText(plumber.lead)}</p>
+      <h2>Plumbing Invoicing FAQ</h2>
+      <dl>${faq}</dl>
+      <a href="/free-invoice-generator">General Invoice Generator</a>
+    </main>`;
+    nextHtml = nextHtml.replace('<div id="root"></div>', () => `<div id="root">${initialContent}</div>`);
+  }
   return nextHtml;
 }

@@ -16,6 +16,22 @@ const { app } = await import("./server.js");
 const SAMPLE_HTML = fs.readFileSync(path.join(process.cwd(), "public", "index.html"), "utf8");
 const DUMMY_CTX = {};
 
+test("plumber template serves its heading, guidance and tool link in the initial HTML", async () => {
+  const route = "/plumber-invoice-template";
+  const asset = { fetch: async () => new Response(SAMPLE_HTML, { headers: { "content-type": "text/html" } }) };
+  const worker = createWorkerHandler({ fetch: () => { throw new Error("Unexpected API request"); } });
+  const edge = await worker.fetch(new Request(`https://notebill.app${route}/?source=test`), { ASSETS: asset });
+  const express = await request(app).get(route).expect(200);
+  for (const html of [await edge.text(), express.text]) {
+    const body = html.split("<body")[1];
+    assert.ok(body.includes("<h1>Free Plumber Invoice &amp; Estimate Template</h1>"), "initial heading");
+    assert.ok(body.includes("What should a plumber include on a residential service invoice?"), "initial FAQ");
+    assert.ok(body.includes('href="/free-invoice-generator"'), "related tool");
+  }
+  const other = await request(app).get("/electrician-invoice-template").expect(200);
+  assert.ok(!other.text.includes("What should a plumber include on a residential service invoice?"));
+});
+
 function escapeAttr(v: string): string {
   return v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
