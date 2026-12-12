@@ -13,6 +13,27 @@ const { TRADE_CATALOG_LIST, TRADE_ROUTE_PATHS } = await import("./seo/tradeCatal
 const { resolveRouteSeo } = await import("./seo/routeSeo.js");
 const { app } = await import("./server.js");
 
+test("each public trade template serves its own body and the sitemap lists the canonical support URL", async () => {
+  const escaped = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  for (const trade of TRADE_CATALOG_LIST) {
+    const { text } = await request(app).get(trade.path).expect(200);
+    assert.ok(text.includes(`<h1>${escaped(trade.h1)}</h1>`), `missing initial heading on ${trade.path}`);
+    assert.ok(text.includes(escaped(trade.lead)));
+    for (const faq of trade.faqs) {
+      assert.ok(text.includes(escaped(faq.q)) && text.includes(escaped(faq.a)));
+    }
+  }
+  const { text: sitemap } = await request(app).get("/sitemap.xml").expect(200);
+  assert.ok(sitemap.includes("<loc>https://notebill.app/support</loc>"));
+  assert.ok(!sitemap.includes("<loc>https://notebill.app/help</loc>"));
+  for (const path of ["/", "/help", "/support", "/pricing", "/create"]) {
+    const { text } = await request(app).get(path).expect(200);
+    for (const trade of TRADE_CATALOG_LIST) {
+      assert.ok(!text.includes(`<h1>${escaped(trade.h1)}</h1>`), `unexpected trade heading on ${path}`);
+    }
+  }
+});
+
 test("all 13 trade SEO landing pages serve 200 V3 HTML with unique meta tags and appear in sitemap.xml and llms.txt", async () => {
   assert.equal(TRADE_CATALOG_LIST.length, 13);
 
