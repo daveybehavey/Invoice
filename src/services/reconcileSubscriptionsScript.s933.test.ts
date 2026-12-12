@@ -92,13 +92,15 @@ function tombstonedSnapshot(subscriptionId: string): string {
 
 test("the reconcile script loads .env like the server and resolves the configured entitlements store", async () => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "invoice-s933-recon-script-"));
-  const storePath = path.join(dir, "configured-entitlements.json");
+  // A quoted path relative to the child cwd also works when the temp root contains "#".
+  const storeFile = "configured #entitlements.json";
+  const storePath = path.join(dir, storeFile);
   // A tombstoned record reports without any Stripe retrieval, so the
   // outcome depends only on WHICH store the script resolved.
   await fs.writeFile(storePath, tombstonedSnapshot("sub_envtomb"), "utf8");
   await fs.writeFile(
     path.join(dir, ".env"),
-    `STRIPE_SECRET_KEY=sk_test_env_only\nSTRIPE_ENTITLEMENTS_STORE_FILE=${storePath}\n`,
+    `STRIPE_SECRET_KEY=sk_test_env_only\nSTRIPE_ENTITLEMENTS_STORE_FILE="${storeFile}"\n`,
     "utf8"
   );
 
