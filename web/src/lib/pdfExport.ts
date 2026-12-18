@@ -1,3 +1,4 @@
+import { isInvoicePdf } from "./isInvoicePdf";
 import { getStoredOwnerId, getStoredSessionToken } from "./localStore";
 import type { BusinessProfile, FinishedInvoice, InvoiceThemeId } from "./types";
 
@@ -84,6 +85,11 @@ export async function exportInvoicePdf(input: {
     }
 
     const blob = await res.blob();
+    if (!(await isInvoicePdf(blob))) {
+      window.print();
+      return { method: "print" };
+    }
+
     const url = URL.createObjectURL(blob);
     const filename = `${input.invoice.documentType === "estimate" ? "estimate" : "invoice"}-${
       input.invoice.invoiceNumber || "draft"
