@@ -112,8 +112,8 @@ export function TradeInvoiceLandingPage({ slug }: { slug: TradeSlug }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
-        <div className="max-w-3xl">
+      <div className="print-only-container mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+        <div className="no-print max-w-3xl">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F5EE] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#0F5132]">
             <Wrench className="h-3.5 w-3.5" />
             {config.badge}
@@ -122,8 +122,8 @@ export function TradeInvoiceLandingPage({ slug }: { slug: TradeSlug }) {
           <p className="mt-2.5 text-sm leading-relaxed text-[#47554E] sm:text-base">{config.lead}</p>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          <div className="rounded-2xl border border-[#D9E0DC] bg-white p-5 shadow-card lg:col-span-5">
+        <div className="print-only-container mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <div className="no-print rounded-2xl border border-[#D9E0DC] bg-white p-5 shadow-card lg:col-span-5">
             <div className="text-xs font-bold uppercase tracking-wider text-[#6B7A72]">
               1. Pick a {config.tradeName.toLowerCase()} job preset
             </div>
@@ -215,8 +215,8 @@ export function TradeInvoiceLandingPage({ slug }: { slug: TradeSlug }) {
             </div>
           </div>
 
-          <div className="lg:col-span-7">
-            <div className="mb-2 flex items-center justify-between px-1">
+          <div className="print-only-container lg:col-span-7">
+            <div className="no-print mb-2 flex items-center justify-between px-1">
               <span className="text-xs font-bold uppercase tracking-wider text-[#6B7A72]">
                 Live {config.tradeName} {documentType === "estimate" ? "Estimate" : "Invoice"} Preview
               </span>
@@ -234,6 +234,7 @@ export function TradeInvoiceLandingPage({ slug }: { slug: TradeSlug }) {
             />
           </div>
         </div>
+        <div className="no-print">
 
         {/* Trade Billing Best Practices */}
         <section className="mt-14 border-t border-[#E2E7E3] pt-10">
@@ -302,6 +303,7 @@ export function TradeInvoiceLandingPage({ slug }: { slug: TradeSlug }) {
             </Link>
           </div>
         </section>
+        </div>
       </div>
     </AppShell>
   );

@@ -90,8 +90,8 @@ export function FreeInvoiceGeneratorPage() {
 
   return (
     <AppShell mode="marketing">
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
-        <div className="max-w-3xl">
+      <div className="print-only-container mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14">
+        <div className="no-print max-w-3xl">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F5EE] px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#0F5132]">
             <Wrench className="h-3.5 w-3.5" />
             Free Tool · Zero Account Required
@@ -105,8 +105,8 @@ export function FreeInvoiceGeneratorPage() {
           </p>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          <div className="rounded-2xl border border-[#D9E0DC] bg-white p-5 shadow-card lg:col-span-5">
+        <div className="print-only-container mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          <div className="no-print rounded-2xl border border-[#D9E0DC] bg-white p-5 shadow-card lg:col-span-5">
             <div className="text-xs font-bold uppercase tracking-wider text-[#6B7A72]">1. Choose trade preset</div>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {GENERATOR_PRESETS.map((p) => (
@@ -179,8 +179,8 @@ export function FreeInvoiceGeneratorPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-7">
-            <div className="mb-2 flex items-center justify-between px-1">
+          <div className="print-only-container lg:col-span-7">
+            <div className="no-print mb-2 flex items-center justify-between px-1">
               <span className="text-xs font-bold uppercase tracking-wider text-[#6B7A72]">Live Invoice Preview</span>
               <span className="font-mono text-xs font-semibold tabular-nums text-[#0F5132]">
                 Total: {formatMoney(parsed.invoice.total, parsed.invoice.currency)}
@@ -196,6 +196,7 @@ export function FreeInvoiceGeneratorPage() {
             />
           </div>
         </div>
+        <div className="no-print">
 
         <ToolFaqSection
           items={[
@@ -230,6 +231,7 @@ export function FreeInvoiceGeneratorPage() {
             ))}
           </div>
         </section>
+        </div>
       </div>
     </AppShell>
   );
