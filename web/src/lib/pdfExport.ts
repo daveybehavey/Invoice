@@ -1,3 +1,4 @@
+import { isInvoicePdf } from "./isInvoicePdf";
 import { getStoredOwnerId, getStoredSessionToken } from "./localStore";
 import type { BusinessProfile, FinishedInvoice, InvoiceThemeId } from "./types";
 
@@ -84,8 +85,7 @@ export async function exportInvoicePdf(input: {
     }
 
     const blob = await res.blob();
-    // A successful HTTP response can still contain an HTML error page.
-    if (await blob.slice(0, 5).text() !== "%PDF-") {
+    if (!(await isInvoicePdf(blob))) {
       window.print();
       return { method: "print" };
     }
