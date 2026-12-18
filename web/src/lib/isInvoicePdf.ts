@@ -1,9 +1,9 @@
 // Same-origin NoteBill output only. pdf-lib may repair a missing cross-reference
 // table when loading, so verify the expected file ending before parsing.
 export async function isInvoicePdf(blob: Blob): Promise<boolean> {
-  if (!/^%PDF-\d\.\d[\n]/.test(await blob.slice(0, 10).text())) return false;
+  if (!/^%PDF-\d\.\d[\r\n]/.test(await blob.slice(0, 10).text())) return false;
   const tail = await blob.slice(-1024).text();
-  const footer = /(?:^|[\n])startxref\s+(\d{1,16})\s+%%EOF\s*$/.exec(tail);
+  const footer = /(?:^|[\r\n])startxref\s+(\d{1,16})\s+%%EOF\s*$/.exec(tail);
   if (!footer) return false;
   const offset = Number(footer[1]);
   if (!Number.isSafeInteger(offset) || offset < 9 || offset >= blob.size) return false;

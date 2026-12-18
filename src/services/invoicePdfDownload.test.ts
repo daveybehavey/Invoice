@@ -9,7 +9,15 @@ test("accept generated invoices with either PDF index format and trailing whites
     doc.addPage().drawText("First");
     doc.addPage().drawText("Second");
     const bytes = await doc.save({ useObjectStreams });
-    assert.equal(await isInvoicePdf(new Blob([new Uint8Array(bytes), "\n "])), true);
+    assert.equal(await isInvoicePdf(new Blob([new Uint8Array(bytes), "\r\n "])), true);
+    const cr = new Uint8Array(bytes);
+    assert.equal(cr[8], 10);
+    cr[8] = 13;
+    assert.equal(await isInvoicePdf(new Blob([cr])), true);
+    const footer = Buffer.from(bytes).lastIndexOf("startxref") - 1;
+    assert.equal(cr[footer], 10);
+    cr[footer] = 13;
+    assert.equal(await isInvoicePdf(new Blob([cr])), true);
   }
 });
 
